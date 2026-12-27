@@ -947,6 +947,7 @@ vermoegen(){
   return `
   <div class="ph"><div><h1>Vermögen</h1><div class="sub">Wie dein Geld verteilt ist</div></div></div>
   <div class="card" data-chart="donut"></div>
+  <button class="btn primary" type="button" data-edit='{"k":"konten"}'>Kontostände aktualisieren</button>
   ${S.vermoegen.groups.map((g,gi)=>{
     const col=VCOL[gi%5], hasZ = g.ziel!=='' && g.ziel!=null, p = R.vTot?R.vGroups[gi]/R.vTot:0;
     return `
@@ -971,7 +972,8 @@ mehr(){
     <button class="tile full" type="button" data-sub="miete">${icBox('','var(--red)','house')}<span style="flex:1;min-width:0"><span class="k" style="display:block">Mietrechner${S.miete.notiz?`, ${esc(S.miete.notiz)}`:''}</span><span class="n">bis ${o('mMax')}<small> warm im Monat</small></span></span><span class="chev" style="color:var(--faint)">${svg('chev',16,2.2)}</span></button>
   </div>
   <div class="list">
-    ${li({go:'fg',icon:icBox('',SAVE,'table'),t:'Kontoumsätze importieren',s:'CSV deiner Banken oder Finanzguru-Export'})}
+    ${li({edit:{k:'konten'},icon:icBox('',SAVE,'coins'),t:'Kontostände aktualisieren',s:'Alle Konten auf einer Seite eintippen'})}
+    ${li({go:'fg',icon:icBox('','var(--grey)','table'),t:'Kontoumsätze importieren',s:'Optional: CSV deiner Banken oder Finanzguru'})}
     ${li({go:'export',icon:icBox('','var(--blue)','share'),t:'Exportieren',s:'Als PDF oder CSV für Excel'})}
     ${li({go:'sicherheit',icon:icBox('','var(--grey)','lock'),t:'Sicherheit &amp; Daten',s:'Backup, Import, Passwort, Auto-Sperre'})}
   </div>`;
@@ -1282,6 +1284,16 @@ const EDITORS = {
     </div>
     <div style="margin-top:14px">${delBtn('Anlage löschen','r')}</div>`;
   },
+  konten(){
+    const st = num(S.settings.kontenStand||0);
+    return `<div class="ph"><div><h1>Kontostände</h1><div class="sub">${st?'Zuletzt aktualisiert am '+esc(new Date(st).toLocaleDateString('de-DE')):'Trag die aktuellen Stände ein'}</div></div></div>
+    <p class="lede-sm">Schau in deine Banking-Apps und tippe die Stände ein. Alles wird sofort gespeichert.</p>
+    ${S.vermoegen.groups.map((g,gi)=>`
+      <div class="sh"><h2>${esc(g.name)}</h2><span class="r">${o(`v${gi}sum`)}</span></div>
+      <div class="form">${g.items.map((it,ii)=>row(esc(it.name||'Ohne Namen'),fld(`vermoegen.groups.${gi}.items.${ii}.wert`,'num',{w:'w2',label:it.name}))).join('') || '<div class="empty">Keine Positionen.</div>'}</div>`).join('')}
+    <div class="list">${li({icon:icBox('',SAVE,'pie'),t:'Gesamtvermögen',v:o('vTot'),cls:'total'})}</div>
+    <p class="note-txt">Neue Konten legst du im Tab Vermögen mit „Position hinzufügen“ an.</p>`;
+  },
   inflation(){ return `<div class="ph"><div><h1>Inflation</h1><div class="sub">Für die reale Rendite</div></div></div><div class="form">${row('Inflation im Jahr',fld('rendite.inflation','pct'))}${row('Reale Rendite',`<span class="val">${o('rReal')}</span>`)}</div>`; },
   gehalt(e){
     const g=S.gehalt[e.i]; if(!g) return '';
@@ -1311,6 +1323,7 @@ function onInput(e){
   else if (t==='split') { v=Math.round(Number(el.value)*100)/100; S.sparen.tg=Math.round((1-v)*100)/100; }
   else v=el.value;
   setP(S,p,v);
+  if (/^vermoegen\.groups\.\d+\.items\.\d+\.wert$/.test(p)) S.settings.kontenStand = Date.now();
   // andere Felder mit demselben Wert nachziehen (Regler <-> Zahl)
   document.querySelectorAll(`#view [data-p="${p}"]`).forEach(x=>{ if(x===el) return; const xt=x.dataset.t; x.value = (xt==='range'||xt==='split') ? v : valFor(xt,v); });
   if ((t==='sel'||t==='seln'||t==='pcto') && e.type==='change') render(); else refresh();
@@ -1541,7 +1554,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '17';
+const WEBVER = '18';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -2378,6 +2391,7 @@ Object.assign(ACT, {
 
 /* ================= Start ================= */
 $('#view').addEventListener('input',onInput);
+$('#view').addEventListener('focusin',e=>{ const el=e.target; if (UI.edit && UI.edit.k==='konten' && el.matches('.fld input')) setTimeout(()=>{ try{ el.select(); }catch(x){} },0); });
 $('#view').addEventListener('change',e=>{ if (e.target.dataset.p) onInput(e); });
 document.addEventListener('click',e=>{ if ($('#app').hidden) return; onClick(e); });
 $('#verInfo').textContent='Version '+WEBVER;
