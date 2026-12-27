@@ -247,6 +247,15 @@ textarea.code{font-size:16px}
 .paychk.on{background:var(--pos);border-color:var(--pos);color:#fff}
 .paychk.part{background:var(--warn);border-color:var(--warn)}
 .payrow{gap:12px}
+details.paydet>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:13px 14px}
+details.paydet>summary::-webkit-details-marker{display:none}
+details.paydet>summary .l{flex:1;min-width:0}
+details.paydet>summary .l b{display:block;font-size:16px}
+details.paydet>summary .l small{display:block;font-size:13px;color:var(--muted);margin-top:1px}
+details.paydet[open]>summary{border-bottom:1px solid var(--line)}
+details.paydet[open]>summary .chev{transform:rotate(90deg)}
+.paybadge{flex:none;font:700 14px var(--font-display);border-radius:999px;padding:4px 10px;background:var(--neg-soft);color:var(--neg)}
+.paybadge.ok{background:var(--accent-soft);color:var(--pos)}
 .payrow .l.go{cursor:pointer}
 .sumhead .iconbtn{font-size:24px;line-height:1;padding:0 10px;color:var(--accent)}
 .sumhead .iconbtn[disabled]{opacity:.3}
@@ -471,14 +480,15 @@ function payCard(){
       <span class="r">${fmt(paid?b:so,'eur')}<small>${paid?(st==='teil'?'von '+fmt(so,'eur'):(isISO(z.datum)?'am '+fmtDate(z.datum).slice(0,6):'bezahlt')):(st==='ueber'?'<span class="neg">offen</span>':'fällig bis 3.')}</small></span></div>`);
   }));
   const offen=Math.max(0,soll-ist);
+  const isNow = ym===ymNow();
   return `
-  <div class="sec">Mieteingang <span>${nOk} von ${n} bezahlt</span></div>
-  <div class="card">
+  <details class="card paydet" data-open="paycard" ${UI.open.has('paycard')?'open':''} style="margin-top:12px">
+    <summary><span class="l"><b>Mieteingang ${esc(monthLabel(ym))}</b><small>${nOk} von ${n} bezahlt${offen>0.005?` · <span class="neg">offen ${fmt(offen,'eur')}</span>`:' · vollständig'}</small></span><span class="paybadge${nOk===n&&n?' ok':''}">${nOk}/${n}</span>${chev}</summary>
     <div class="sumhead"><button class="iconbtn" type="button" data-act="payMonth" data-d="-1" aria-label="Vormonat">‹</button><span>${esc(monthLabel(ym))}</span><button class="iconbtn" type="button" data-act="payMonth" data-d="1" aria-label="Nächster Monat" ${ym>=ymAdd(ymNow(),1)?'disabled':''}>›</button></div>
     ${rows.join('') || '<div class="empty">In diesem Monat ist nichts vermietet.</div>'}
     <div class="row total"><span class="l">Eingegangen<small>Soll ${fmt(soll,'eur')} warm</small></span><span class="r">${fmt(ist,'eur')}${offen>0.005?`<small class="neg">offen ${fmt(offen,'eur')}</small>`:'<small>vollständig</small>'}</span></div>
-  </div>
-  <p class="hint" style="margin-bottom:6px">Tippe den Kreis an, sobald die Miete auf dem Konto ist. Einen abweichenden Betrag oder das Datum änderst du in der Wohnung unter „Zahlungen“.</p>`;
+    <p class="hint" style="margin:0;padding:10px 14px 12px;border-top:1px solid var(--line)">Tippe den Kreis an, sobald die Miete auf dem Konto ist. Einen abweichenden Betrag oder das Datum änderst du in der Wohnung unter „Zahlungen“.</p>
+  </details>`;
 }
 function payBacklogNote(){
   const b=payBacklog(); if (!b.length) return '';
@@ -1295,7 +1305,7 @@ document.addEventListener('toggle', e=>{ const d=e.target; if (d.dataset && d.da
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '2';
+const WEBVER = '3';
 const WEB_KEY = 'vm.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
