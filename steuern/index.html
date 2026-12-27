@@ -540,7 +540,7 @@ const selbst=o=>Object.assign({id:uid(),name:'',art:'frei',ein:0,aus:0},o);
 const kind=o=>Object.assign({id:uid(),name:'',geb:'',idnr:'',monate:12,voll:false},o);
 const beleg=o=>Object.assign({id:uid(),kat:'arbeitsmittel',datum:todayISO(),betrag:0,text:'',firma:'',anteil:1,nd:1,person:0,da:true},o);
 const person=o=>{ const p=Object.assign({jobs:[],wege:[],homeoffice:0,dienstkm:0,v8:0,v24:0,kirche:0,gdb:'',rente:0,lohnersatz:0},o); p.jobs=p.jobs.map(job); p.wege=p.wege.map(weg); return p; };
-const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{}},o);
+const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{},abgegeben:''},o);
   j.p=[person(j.p[0]),person(j.p[1])]; j.objekte=j.objekte.map(objekt); j.selbst=j.selbst.map(selbst); j.kinder=j.kinder.map(kind); j.kapital=Object.assign({abgeben:false,ertraege:0,kest:0,soli:0,kist:0},j.kapital); return j; };
 const stammP=o=>Object.assign({name:'',geb:'',idnr:'',beruf:''},o);
 function normalize(d){ d=(d&&typeof d==='object')?d:{}; const S={v:1,settings:Object.assign({schaetzung:true,lastBackup:0},d.settings),jahr:JAHRE[d.jahr]?d.jahr:AKTJAHR,
@@ -631,7 +631,7 @@ function unterlagen(){ const j=J(), a=[]; const u=(k,l,s)=>a.push([k,l,s]);
 
 /* ================= Diagramme ================= */
 const CH={
-  frist(){ const f=frist(); const w=f.pf?`Abgabe ist Pflicht: ${R.pflicht.join(', ')}.`:R.leer?'Ob du abgeben musst, siehst du nach dem Eintragen deiner Einnahmen.':'Nach deinen Angaben ist die Abgabe freiwillig.';
+  frist(){ if (isISO(J().abgegeben)) return `<div class="note info"><span>Erklärung abgegeben am <b>${fmtDate(J().abgegeben)}</b>. Vergleiche den Steuerbescheid mit dieser Schätzung, sobald er da ist.</span></div>`; const f=frist(); const w=f.pf?`Abgabe ist Pflicht: ${R.pflicht.join(', ')}.`:R.leer?'Ob du abgeben musst, siehst du nach dem Eintragen deiner Einnahmen.':'Nach deinen Angaben ist die Abgabe freiwillig.';
     if (R.leer) return `<div class="note info"><span>${w}</span></div>`;
     return `<div class="note ${f.rest<0?'bad':f.pf&&f.rest<60?'warn':'info'}"><span>${esc(w)} ${f.rest<0?'Die Frist ist am <b>'+fmtDate(f.d)+'</b> abgelaufen. '+(!J().berater&&todayISO()<=JAHRE[S.jahr].berater?'Mit Steuerberater hast du bis <b>'+fmtDate(JAHRE[S.jahr].berater)+'</b> Zeit (unter Persönliche Angaben einstellen).':'Gib möglichst schnell ab.'):'Frist: <b>'+fmtDate(f.d)+'</b>'+(f.rest<90?` (noch ${f.rest} ${f.rest===1?'Tag':'Tage'})`:'')+'.'}</span></div>`; },
   tipps(){ const t=tipps(); return t.length?`<div class="sec">Das kannst du noch prüfen</div><div class="card">${t.map(x=>`<button class="row go go-btn" type="button" data-sub="${x[2]}"><span class="l">${esc(x[0])}<small>${esc(x[1])}</small></span>${chev}</button>`).join('')}</div>`:''; },
@@ -724,7 +724,7 @@ uebersicht(){ const j=J(), n=S.belege.filter(b=>jahrVon(b)===S.jahr).length;
  ${todayISO()<='2026-12-31'?'<div class="note warn"><span>Eine freiwillige Erklärung für 2022 muss bis <b>31.12.2026</b> beim Finanzamt sein. Danach verfällt eine mögliche Erstattung. Das Jahr 2022 ist in dieser App nicht enthalten, das geht direkt über ELSTER.</span></div>':''}
  ${leer?`<div class="sec">So startest du</div><div class="card">
    ${go('profil','1. Persönliche Angaben','Name, Familienstand, Kirche')}
-   ${go('arbeit','2. Lohnsteuerbescheinigung abtippen','Die Nummern stehen an jedem Feld')}
+   ${go('arbeit','2. Lohnsteuerbescheinigung','Fotografieren oder abtippen')}
    ${go('beruf','3. Arbeitsweg und Homeoffice','Reicht oft schon für eine Erstattung')}
    ${go('beleg','4. Belege erfassen','Laufend übers Jahr, dauert Sekunden')}
    ${kopier?`<button class="add" type="button" data-act="vorjahr">Angaben aus ${S.jahr-1} übernehmen</button>`:''}
@@ -767,12 +767,12 @@ einnahmen(){ const j=J(); return kopf('Einnahmen')+`<div class="card">
   ${oRow('Summe der Einkünfte','summe','Nach Abzug der Kosten','total')}</div>
   <p class="hint">Rechts steht jeweils, was nach Abzug der zugehörigen Kosten übrig bleibt. Darauf kommt es steuerlich an.</p>`; },
 
-arbeit(){ const i=UI.pers,q=J().p[i],P=`${jp()}.p.${i}`; return kopf('Arbeit')+persSeg()+`<p class="hint" style="margin:-4px 4px 12px">Übernimm die Beträge aus deiner Lohnsteuerbescheinigung. Die Nr. steht dort links neben jedem Betrag.</p>
+arbeit(){ const i=UI.pers,q=J().p[i],P=`${jp()}.p.${i}`; return kopf('Arbeit')+persSeg()+`${UI.arbMsg?`<div class="note info" style="margin:0 0 12px" role="status">${esc(UI.arbMsg)}</div>`:""}<button class="btn primary" type="button" data-sub="scan" style="width:100%;margin-bottom:12px">Lohnsteuerbescheinigung fotografieren</button><p class="hint" style="margin:-4px 4px 12px">Oder übernimm die Beträge von Hand. Die Nr. steht dort links neben jedem Betrag.</p>
   ${q.jobs.map((b,k)=>{ const p=`${P}.jobs.${k}`; return `<div class="sec">${esc(b.name||'Arbeitgeber '+(k+1))}</div><div class="card">
    ${fRow('Arbeitgeber',p+'.name','text',{wide:1})}${sRow('Steuerklasse',p+'.klasse',[['1','I'],['2','II'],['3','III'],['4','IV'],['4F','IV mit Faktor'],['5','V'],['6','VI']])}
    ${[['Bruttoarbeitslohn','brutto','3'],['Lohnsteuer','lst','4'],['Solidaritätszuschlag','soli','5'],['Kirchensteuer','kist','6'],['Fahrtkostenzuschuss','fahrt','17 und 18'],['Rentenversicherung Arbeitgeber','rvAG','22a'],['Rentenversicherung Arbeitnehmer','rvAN','23a'],['Krankenversicherung','kv','25'],['Pflegeversicherung','pv','26'],['Arbeitslosen&shy;versicherung','alv','27']].map(([l,f,n])=>fRow(l,`${p}.${f}`,'num',{sub:'Nr. '+n})).join('')}
    <div class="row" style="justify-content:flex-end">${conf('j'+b.id,P+'.jobs',k,'Arbeitgeber löschen')}</div></div>`; }).join('')}
-  <div class="card" style="margin-top:12px">${add(P+'.jobs','job','Lohnsteuerbescheinigung hinzufügen')}</div>
+  <div class="card" style="margin-top:12px">${add(P+'.jobs','job','Von Hand hinzufügen')}</div>
   <div class="sec">Ergebnis</div><div class="card">${oRow('Bruttolohn',`p${i}brutto`)}${oRow('Werbungskosten',`p${i}wk`,'Mindestens der Pauschbetrag')}${oRow('Einkünfte aus Arbeit',`p${i}ein`,'','total')}</div>
   <p class="hint">Minijobs, die der Arbeitgeber pauschal versteuert, gehören nicht hierher.</p>`; },
 
@@ -832,6 +832,8 @@ beleg(){ const b=UI.bf||(UI.bf=beleg({datum:S.jahr===new Date().getFullYear()?to
    <div class="btnrow"><button class="btn primary" type="button" data-act="bSave">Speichern</button>${b.neu===false?conf('b'+b.id,'belege',S.belege.findIndex(x=>x.id===b.id),'Löschen'):''}</div></div>
    <p class="hint">Das Bezahldatum entscheidet, in welches Steuerjahr der Beleg gehört.</p>`; },
 
+scan(){ return scanView(); },
+
 beruf(){ const i=UI.pers,q=J().p[i],P=`${jp()}.p.${i}`; return kopf('Beruf')+persSeg()+`<div class="sec" style="margin-top:4px">Arbeitsweg</div>
   ${q.wege.map((w,k)=>{const p=`${P}.wege.${k}`;return `<div class="card" style="margin-bottom:12px">${fRow('Arbeitsort',p+'.ziel','text',{wide:1})}${fRow('Einfache Entfernung',p+'.km','num',{unit:'km',sub:'Kürzeste Straßenstrecke'})}${fRow('Tage im Büro',p+'.tage','num',{unit:'',sub:'Ohne Homeoffice, Urlaub, Krankheit'})}${sRow('Verkehrsmittel',p+'.mittel',[['auto','Auto'],['bahn','Bus / Bahn'],['rad','Rad / zu Fuß']])}${w.mittel==='bahn'?fRow('Ticketkosten im Jahr',p+'.oepnv','num',{sub:'Zählen, wenn sie höher sind'}):''}${oRow('Entfernungspauschale',`w${i}_${k}`,'','total')}<div class="row" style="justify-content:flex-end">${conf('w'+w.id,P+'.wege',k,'Löschen')}</div></div>`;}).join('')}
   <div class="card">${add(P+'.wege','weg','Arbeitsweg hinzufügen')}</div>
@@ -854,7 +856,7 @@ verstehen(){ return kopf('Verstehen')+`<div class="sec" style="margin-top:0">So 
 abgabe(){ const j=J(),A=anlagen(),b=UI.weg==='berater',u=unterlagen(); const fertig=A.filter(a=>j.elster[a.id]).length;
   return kopf('Abgabe')+`<div class="seg full" role="group" aria-label="Weg"><button type="button" data-act="weg" data-v="berater" aria-pressed="${b}">Steuerberater</button><button type="button" data-act="weg" data-v="selbst" aria-pressed="${!b}">Selbst machen</button></div>
   <div data-chart="frist"></div>
-  <div class="sec">Export</div><div class="card stack">
+  <div class="card" style="margin-top:12px">${fRow('Schon abgegeben am',jp()+'.abgegeben','date')}</div><div class="sec">Export</div><div class="card stack">
    <p class="muted" style="margin:0">${b?'Das PDF enthält alle Angaben, sortiert nach Steuerformularen, mit Belegliste und offenen Punkten.':'Das PDF ist deine Vorlage zum Abtippen in ELSTER, mit den Zeilennummern der Formulare 2025.'}</p>
    ${cRow('Geschätztes Ergebnis mit ausgeben','settings.schaetzung').replace('class="row"','class="row" style="padding:0 2px;border:0"')}
    <div class="btnrow"><button class="btn primary" type="button" data-act="pdf">PDF erstellen</button><button class="btn" type="button" data-act="csv">CSV</button><button class="btn" type="button" data-act="txt">Als Text kopieren</button></div>
@@ -881,6 +883,7 @@ daten(){ const L=LOCKS||{}, lb=num(S.settings.lastBackup), how=L.prf?'Face ID (P
   <div class="sec">Sicherung <span style="text-transform:none;letter-spacing:0">${lb?'zuletzt '+esc(new Date(lb).toLocaleDateString('de-DE')):'noch keine'}</span></div>
   <div class="card stack"><p style="margin:0" class="muted">Die Sicherung ist eine verschlüsselte Datei. Du öffnest sie mit Face ID oder deinem Wiederherstellungscode, auch auf einem neuen iPhone. Leg sie in der Dateien-App ab, am besten in iCloud Drive.</p>
    <div class="btnrow"><button class="btn primary" type="button" data-act="backupFile">Sicherung in Dateien speichern</button><button class="btn" type="button" data-act="restoreOpen">Sicherung öffnen</button></div><input id="restoreIn" type="file" accept=".json,application/json,text/plain" hidden></div>
+  <div class="sec">Steuerjahr importieren</div><div class="card stack">${diView()}</div>
   <div class="sec">Wiederherstellungscode</div><div class="card stack">${UI.newCode?`<p style="margin:0"><b>Dein neuer Code.</b> Schreib ihn auf. Der alte Code gilt ab jetzt nicht mehr, ältere Sicherungen öffnest du aber weiterhin mit ihrem alten Code.</p><div class="rcode">${fmtCode(UI.newCode)}</div><button class="btn" type="button" data-act="recDone">Ich habe ihn notiert</button>`:'<p style="margin:0" class="muted">Hast du den Code verloren? Erstelle einen neuen. Danach solltest du auch eine neue Sicherung speichern.</p><div class="btnrow"><button class="btn" type="button" data-act="newRecovery">Neuen Code erstellen</button></div>'}</div>
   <div class="sec">Alle Daten löschen</div><div class="card stack"><p style="margin:0" class="muted">Löscht deine Daten von diesem Gerät. Deine Sicherungsdateien bleiben, wo sie sind. Tippe zur Bestätigung LÖSCHEN ein.</p><label class="sr" for="wipeIn">Bestätigung</label><input id="wipeIn" class="in text" type="text" autocomplete="off" autocapitalize="characters" placeholder="LÖSCHEN"><div class="btnrow"><button class="btn danger" type="button" data-act="wipe">Endgültig löschen</button></div></div>`; },
 
@@ -965,6 +968,141 @@ async function vmImport(art){
   if (UI.vmBad){ const n=$('#vmText'); if (n){ n.value=txt; const m=document.querySelector('#view .note.bad'); if (m) m.scrollIntoView({block:'center'}); } }
 }
 
+/* ================= Ein Steuerjahr aus einer Datei übernehmen ================= */
+// Format: {app:'steuern-import',v:1,jahr,stamm,jahrDaten,belege}. Ersetzt nur dieses Jahr, Belege mit gleicher id werden nicht doppelt angelegt.
+function diView(){ const d=UI.di; if (!d) return `<p style="margin:0" class="muted">Übernimmt ein vorbereitetes Steuerjahr aus einer Importdatei. Andere Jahre bleiben unverändert.</p><label class="cap" for="diFile" style="margin-bottom:-6px">Importdatei</label><input id="diFile" type="file" accept=".json,application/json">`;
+  const voll=S.jahre[d.jahr].p[0].jobs.length||S.jahre[d.jahr].objekte.length;
+  return `<p style="margin:0"><b>Steuerjahr ${d.jahr}${d.stamm&&d.stamm.p&&d.stamm.p[0]?' von '+esc(d.stamm.p[0].name):''}</b><br>${d.belege.length} Belege und Angaben zu Lohn, Beruf und Person.${voll?` Die bisherigen Angaben für ${d.jahr} werden ersetzt, erfasste Belege bleiben.`:''}</p><div class="btnrow"><button class="btn primary" type="button" data-act="diOk">Übernehmen</button><button class="btn" type="button" data-act="diNein">Abbrechen</button></div>`; }
+async function diLesen(f){ try{ const d=JSON.parse(await f.text()); if (!S) return; if (ECHT) throw new Error('Beende zuerst das Beispiel (oben).'); if (!d||d.app!=='steuern-import'||!JAHRE[d.jahr]||!d.jahrDaten) throw new Error(d&&d.v===3?'Das ist eine Sicherung. Nutze dafür „Sicherung öffnen“.':'Das ist keine Importdatei für diese App.'); d.belege=(Array.isArray(d.belege)?d.belege:[]).filter(b=>b&&KAT[b.kat]); UI.di=d; UI.msg=''; const y=sy(); render(); sto(y); }
+  catch(e){ melde(e instanceof SyntaxError?'Diese Datei lässt sich nicht lesen.':e.message,true); sto(0); } }
+function diUebernehmen(){ const d=UI.di; if (!d) return; const st=d.stamm||{}; S.stamm=Object.assign({},S.stamm,...Object.keys(st).filter(k=>k!=='p'&&typeof st[k]==='string'&&st[k]).map(k=>({[k]:st[k]}))); (st.p||[]).slice(0,2).forEach((p,i)=>Object.keys(p).forEach(k=>{ if (k in S.stamm.p[i]&&p[k]) S.stamm.p[i][k]=String(p[k]); }));
+  S.jahre[d.jahr]=jahrNeu(d.jahrDaten); d.belege.forEach(b=>{ const n=beleg(b), i=S.belege.findIndex(x=>x.id===n.id); if (i>=0) S.belege[i]=n; else S.belege.push(n); }); S.jahr=d.jahr; UI.di=null; UI.notice=`Steuerjahr ${d.jahr} übernommen. Lösche die Importdatei jetzt aus der Dateien-App, sie ist nicht verschlüsselt.`; scheduleSave(); stapel=[]; nav({tab:'uebersicht',sub:null}); }
+document.addEventListener('change',e=>{ if (e.target.id==='diFile'&&e.target.files[0]&&S) diLesen(e.target.files[0]); });
+
+/* ================= Lohnsteuerbescheinigung per Foto ================= */
+// Texterkennung (Tesseract) läuft als Worker auf dem Gerät. Bild und Text verlassen die App nicht und werden nicht gespeichert.
+const SCF=[['brutto','Bruttoarbeitslohn','3'],['lst','Lohnsteuer','4'],['soli','Solidaritätszuschlag','5'],['kist','Kirchensteuer','6'],['fahrt','Fahrtkostenzuschuss','17 und 18'],['rvAG','Rentenversicherung Arbeitgeber','22a'],['rvAN','Rentenversicherung Arbeitnehmer','23a'],['kv','Krankenversicherung','25'],['pv','Pflegeversicherung','26'],['alv','Arbeitslosen\u00adversicherung','27']];
+const SCNR={brutto:[3],lst:[4],soli:[5],kist:[6],fahrt:[17,18],rvAG:[22],rvAN:[23],kv:[25],pv:[26],alv:[27]};
+let fotoBis=0, OCR=null;
+const scNorm=s=>String(s).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9.\/ ]/g,'');
+// "48.000 00", "48.000,00", "48000|00" oder "4800000" → 48000. Auf dem Formular stehen immer Cent.
+function scBetrag(t){ const neg=/^\s*[-–—]\s*\d/.test(t); let s=t.replace(/[|\[\]{}()!lI€]/g,' ').replace(/[Oo]/g,'0').replace(/[^\d., ]/g,'').trim().replace(/\s*([.,])\s*/g,'$1').replace(/\s+/g,' ').replace(/[.,]+$/,''); if (!s) return null;
+  const d=s.replace(/\D/g,''); let v,sicher=true;
+  const m=s.match(/^(.*\d)[ .,](\d{2})$/); if (m) v=Number(m[1].replace(/\D/g,''))+Number(m[2])/100;
+  else if (/^\d{1,3}([ .]\d{3})+$/.test(s)){ v=Number(d); sicher=false; }
+  else if (d.length>=3){ v=Number(d)/100; sicher=false; } else return null;
+  return {v:neg?-v:v,sicher}; }
+// w: Wörter mit Kasten, schon gerade gerichtet. Liefert Beträge je Feld und die Bildzeile dazu.
+function scLesen(w,linien=[]){
+  w=w.filter(x=>x.t.trim()); if (!w.length) return {f:{},treffer:0};
+  // Schräg fotografiert: Zeilenneigung ändert sich von oben nach unten. Gerade a+b·y anpassen und herausrechnen.
+  let L=linien.slice(), na=0, nb=0; for (let t=0;t<4&&L.length>5;t++){ const n=L.length,sy=L.reduce((a,l)=>a+l.y,0)/n,ss=L.reduce((a,l)=>a+l.s,0)/n; let p=0,q=0; L.forEach(l=>{ p+=(l.y-sy)*(l.s-ss); q+=(l.y-sy)**2; }); nb=q?p/q:0; na=ss-nb*sy; const e=L.map(l=>Math.abs(l.s-na-nb*l.y)).sort((a,b)=>a-b), g=Math.max(.0015,e[e.length>>1]*2.5); L=L.filter(l=>Math.abs(l.s-na-nb*l.y)<=g); }
+  const xm=(Math.min(...w.map(x=>x.x0))+Math.max(...w.map(x=>x.x1)))/2, neig=y=>na+nb*y; w=w.map(x=>{ const y=(x.y0+x.y1)/2, d=neig(y)*((x.x0+x.x1)/2-xm); return {...x,y0:x.y0-d,y1:x.y1-d,ry:y}; });
+  const hs=w.filter(x=>/[a-z]{3}/i.test(x.t)).map(x=>x.y1-x.y0).sort((a,b)=>a-b), h=hs[hs.length>>1]||20, my=x=>(x.y0+x.y1)/2;
+  const zeilen=[]; w.slice().sort((a,b)=>my(a)-my(b)).forEach(x=>{ const z=zeilen.find(z=>Math.abs(z.y-my(x))<h*.55); if (z){ z.w.push(x); z.y=z.w.reduce((a,q)=>a+my(q),0)/z.w.length; } else zeilen.push({y:my(x),w:[x]}); });
+  zeilen.sort((a,b)=>a.y-b.y); zeilen.forEach(z=>z.w.sort((a,b)=>a.x0-b.x0));
+  // Spalte mit den Nummern 3. bis 34. suchen: gleiche linke Kante, aufsteigend
+  const nr=[]; zeilen.forEach(z=>z.w.forEach(x=>{ const m=x.t.match(/^[|\[]?(\d{1,2})(?=\D|$)/); const rest=x.t.replace(/^[|\[]?\d{1,2}[a.,:]*/,''); if (m&&+m[1]>=1&&+m[1]<=34&&(rest===''||/^[A-ZÄÖÜ(]/.test(rest))) nr.push({n:+m[1],x:x.x0,y:my(x)}); }));
+  let sp=null; nr.forEach(a=>{ const g=nr.filter(b=>Math.abs(b.x-a.x)<h*1.6); const u=new Set(g.map(b=>b.n)).size; if (!sp||u>sp.u) sp={u,x:a.x,g}; });
+  const A={}; const kw=(n,re,nicht,ab=0)=>{ const z=zeilen.find(z=>{ const s=scNorm(z.w.filter(x=>!sp||sp.u<6||x.x0>=sp.x-h*2).map(x=>x.t).join(' ')); return z.y>=ab&&re.test(s)&&!(nicht&&nicht.test(s)); }); if (z) A[n]=z.y; return z; };
+  kw(3,/brutt.?arbeits/); const a3=A[3]||0; kw(4,/lohnsteuer v|behaltene lohnst/,/kirchen|solid/,a3); kw(5,/solidarit/,null,a3); kw(6,/kirchenst\S* des arbeitn/,null,a3); kw(7,/kirchenst\S* des eheg/,null,a3); kw(8,/enthaltene versorg/,null,a3);
+  kw(17,/anzurechn|entfernungspausch/,null,a3); kw(18,/pauschal/,/anzurechn|entfernungsp/,a3); kw(20,/verpflegungs/,null,a3); kw(21,/doppelter haus|haushaltsf/,null,a3);
+  const rv=zeilen.filter(z=>z.y>a3&&/rentenvers/.test(scNorm(z.w.map(x=>x.t).join(' ')))); if (rv[0]) A[22]=rv[0].y; if (rv[1]) A[23]=rv[1].y;
+  const an=zeilen.filter(z=>z.y>(A[23]||a3)&&/arbeitnehmerbeitr/.test(scNorm(z.w.map(x=>x.t).join(' ')))); if (an.length===3){ A[25]=an[0].y; A[26]=an[1].y; A[27]=an[2].y; } else { kw(26,/arbeitnehmerbeitr.*pfleg|sozialen pfleg/,null,a3); kw(27,/arbeitslosen/,null,a3); kw(25,/arbeitnehmerbeitr.*krank/,null,a3); }
+  if (sp&&sp.u>=6){ // Nummernspalte geht vor, wo sie zur Reihenfolge passt
+    let letzt=-1; const g=sp.g.slice().sort((a,b)=>a.y-b.y).filter((x,i,l)=>l.filter((y,k)=>(k<i&&y.n>x.n)||(k>i&&y.n<x.n)).length<=l.length*.25); g.forEach(x=>{ if (x.y>letzt&&(A[x.n]==null||Math.abs(A[x.n]-x.y)<h*3.5)){ A[x.n]=x.n===22||x.n===23?Math.min(x.y,A[x.n]??1e9):x.y; letzt=x.y; } }); }
+  const ordn=Object.keys(A).map(Number).sort((a,b)=>A[a]-A[b]);
+  // Betragsspalte: Ziffernblöcke rechts der Beschriftung
+  const lx=sp&&sp.u>=6?sp.x:Math.min(...zeilen.flatMap(z=>z.w.map(x=>x.x0))), rx=Math.max(...w.map(x=>x.x1));
+  const kopf=w.find(x=>/^EUR$/i.test(x.t)&&x.x0>lx+(rx-lx)*.4&&my(x)<(A[4]||1e9)); const gr=kopf?Math.min(kopf.x0-h*4,lx+(rx-lx)*.72):lx+(rx-lx)*.55;
+  const geld=[]; zeilen.forEach(z=>{ let q=z.w.filter(x=>x.x0>gr&&!/[a-zäöüß]{3}/i.test(x.t)&&(/\d/.test(x.t)||/^[OolI|.,–—-]+$/.test(x.t))); while(q.length&&!/\d/.test(q[0].t)&&!/^[-–—]$/.test(q[0].t)) q.shift(); if (!q.some(x=>/\d/.test(x.t))) return; const b=scBetrag(q.map(x=>x.t).join(' ')); if (b) geld.push({...b,y:z.y,c:Math.min(...q.filter(x=>/\d/.test(x.t)).map(x=>x.c)),x0:q[0].x0,x1:q[q.length-1].x1,ry:q.reduce((a,x)=>a+x.ry,0)/q.length}); });
+  const rs=geld.map(g=>g.x1).sort((a,b)=>a-b), re=rs.length?Math.min(rx,rs[Math.floor(rs.length*.8)]+h*1.5):rx;
+  const f={}, band=n=>{ if (A[n]==null) return null; const nx=ordn.map(k=>A[k]).filter(y=>y>A[n]+h*.6).sort((a,b)=>a-b)[0]??A[n]+h*4; let bis=Math.min(nx,A[n]+h*7);
+    if (n===22||n===23){ const b=zeilen.find(z=>z.y>A[n]+h*.6&&z.y<bis&&/berufsst/.test(scNorm(z.w.map(x=>x.t).join(' ')))); if (b) bis=b.y; }
+    return [A[n]-h*.7,bis-h*.7]; };
+  Object.keys(SCNR).forEach(k=>{ let v=null,box=null,ok=true; const geldz=[]; SCNR[k].forEach(n=>{ const b=band(n); if (!b) return; const g=geld.filter(x=>x.y>=b[0]&&x.y<b[1]); const y0=b[0],y1=Math.max(b[1],b[0]+h*1.6); if (!box) box={x0:Math.max(lx-h,re-h*26),x1:re,y0:y0-h*.3,y1:y1+h*.2}; if (g.length){ v=(v||0)+g[0].v; ok=ok&&g[0].sicher&&g[0].c>60&&g.length===1; geldz.push(g[0]); box={x0:Math.max(lx-h,re-h*26),x1:re,y0:y0-h*.3,y1:y1+h*.2}; } }); if (box){ const s=neig((box.y0+box.y1)/2), d=Math.abs(s)*(rx-lx)/2, dm=s*((lx+rx)/2-xm); f[k]={v,ok,h,geld:geldz,zelle:{x0:gr,x1:rx+h*.6,y:(box.y0+box.y1)/2+s*((gr+rx)/2-xm),h:(box.y1-box.y0)},box:{x0:box.x0,x1:box.x1,y0:box.y0+dm-d-h*.25,y1:Math.min(box.y1,box.y0+h*3.2)+dm+d+h*.25}}; } });
+  const alles=zeilen.map(z=>z.w.map(x=>x.t).join(' ')).join('\n'), jm=alles.match(/(?:f.r|bescheinigung)\s+(20[2-3]\d)/i)||alles.match(/(?:01[.,]\s?01\D{1,5}\d\d[.,]\s?\d\d)[.,]?\s?(20[2-3]\d)/);
+  // Steuerklasse und Arbeitgeber stehen links unter ihrer Überschrift
+  const unter=(re,max)=>{ const i=zeilen.findIndex(z=>z.w.some(x=>re.test(scNorm(x.t)))); if (i<0) return []; const a=zeilen[i].w.find(x=>re.test(scNorm(x.t))); return zeilen.slice(i+1).filter(z=>z.y<zeilen[i].y+h*max).map(z=>z.w.filter(x=>x.x0>a.x0-h*6&&x.x1<lx-h*.2).map(x=>x.t).join(' ')).filter(Boolean); };
+  const kl=(unter(/^steuerklasse/,4.5).map(s=>s.match(/^\s*([1-6])(?:\b|,)/)).find(Boolean)||[])[1]||'';
+  const ag=(()=>{ const i=zeilen.findIndex(z=>/steuernummer des arb|anschrift und steuern/.test(scNorm(z.w.map(x=>x.t).join(' ')))); if (i<0) return ''; for (const z of zeilen.slice(i+1,i+4)){ const s=z.w.filter(x=>x.x1<lx+(sp&&sp.u>=6?0:(rx-lx)*.5)).map(x=>x.t).join(' ').trim(); if (/[A-Za-zÄÖÜäöü]{3}/.test(s)&&!/arbeitgeber/i.test(s)) return s.replace(/[|\[\]_]/g,'').trim().slice(0,60); } return ''; })();
+  return {f,jahr:jm?+jm[1]:0,klasse:kl,name:ag,treffer:Object.values(f).filter(x=>x.v!=null).length};
+}
+// Plausibilität: Sozialabgaben und Zuschlagsteuern hängen fest am Brutto bzw. an der Lohnsteuer
+function scPruef(k,v,W,Y){ const b=W.brutto||0; if (!b||!v) return '';
+  if (k==='brutto'&&W.rvAN>0&&W.rvAG>0&&Math.abs(W.rvAN-W.rvAG)<W.rvAN*.02&&Math.abs(W.rvAN/.093-Math.min(b,({2023:87600,2024:90600,2025:96600})[Y]||101400))>W.rvAN/.093*.12) return 'Passt nicht zu den Rentenbeiträgen';
+  const nah=(s,t)=>Math.abs(v-s)<=s*t; const rv={2023:87600,2024:90600,2025:96600}[Y]||101400, kvg={2023:59850,2024:62100,2025:66150}[Y]||69750;
+  if (k==='lst'&&v>b*.45) return 'Zu hoch im Verhältnis zum Bruttolohn'; if (k==='soli'&&v>(W.lst||0)*.056+1) return 'Höchstens 5,5 % der Lohnsteuer'; if (k==='kist'&&v>(W.lst||0)*.091+1) return 'Höchstens 9 % der Lohnsteuer';
+  if ((k==='rvAN'||k==='rvAG')&&!nah(Math.min(b,rv)*.093,.12)) return `Üblich wären etwa ${eur0(Math.min(b,rv)*.093)}`; if (k==='alv'&&!nah(Math.min(b,rv)*.013,.15)) return `Üblich wären etwa ${eur0(Math.min(b,rv)*.013)}`;
+  if (k==='kv'&&(v>b*.17||v<Math.min(b,kvg)*.06)) return 'Ungewöhnlich im Verhältnis zum Bruttolohn'; if (k==='pv'&&(v>b*.045||v<Math.min(b,kvg)*.008)) return 'Ungewöhnlich im Verhältnis zum Bruttolohn'; return ''; }
+
+function scBild(file){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onerror=()=>rej(new Error('Das Bild lässt sich nicht lesen.')); r.onload=()=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('Dieses Bildformat geht hier nicht. Nimm ein Foto oder einen Screenshot.')); i.src=r.result; }; r.readAsDataURL(file); }); }
+const scCanvas=(w,h)=>{ const c=document.createElement('canvas'); c.width=Math.max(1,Math.round(w)); c.height=Math.max(1,Math.round(h)); return c; };
+function scVorbereiten(img,winkel=0){ // drehen, auf lesbare Größe bringen, Schatten ausgleichen
+  const iw=img.naturalWidth||img.width, ih=img.naturalHeight||img.height, s=Math.min(2.2,2700/Math.max(iw,ih)), W=iw*s,H=ih*s, c=scCanvas(W,H), g=c.getContext('2d',{willReadFrequently:true});
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.translate(c.width/2,c.height/2); g.rotate(-winkel); g.imageSmoothingQuality='high'; g.drawImage(img,-W/2,-H/2,W,H); g.setTransform(1,0,0,1,0,0);
+  let k=c; while(k.width>120){ const n=scCanvas(k.width/2,k.height/2); n.getContext('2d').drawImage(k,0,0,n.width,n.height); k=n; }
+  const kd=k.getContext('2d').getImageData(0,0,k.width,k.height).data, kw=k.width,kh=k.height, bg=new Float32Array(kw*kh); for(let i=0;i<bg.length;i++) bg[i]=kd[i*4]*.3+kd[i*4+1]*.59+kd[i*4+2]*.11;
+  const bild=g.getImageData(0,0,c.width,c.height),d=bild.data,cw=c.width,ch=c.height;
+  for(let y=0;y<ch;y++){ const fy=Math.min(kh-1.001,Math.max(0,(y+.5)*kh/ch-.5)),y0=fy|0,ty=fy-y0; for(let x=0;x<cw;x++){ const fx=Math.min(kw-1.001,Math.max(0,(x+.5)*kw/cw-.5)),x0=fx|0,tx=fx-x0,i0=y0*kw+x0,i=(y*cw+x)*4; const b=(bg[i0]*(1-tx)+(bg[i0+1]||bg[i0])*tx)*(1-ty)+((bg[i0+kw]||bg[i0])*(1-tx)+(bg[i0+kw+1]||bg[i0])*tx)*ty, v=((d[i]*.3+d[i+1]*.59+d[i+2]*.11)/Math.max(30,b)-.45)/.5*255; d[i]=d[i+1]=d[i+2]=v<0?0:v>255?255:v; } }
+  g.putImageData(bild,0,0); return c; }
+async function scWorker(){ if (OCR) return OCR;
+  if (!window.Tesseract) await new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='ocr/tesseract.min.js'; s.onload=res; s.onerror=()=>{ s.remove(); rej(new Error('netz')); }; document.head.appendChild(s); });
+  const u=p=>new URL('ocr/'+p,location.href).href;
+  let f; const fehler=new Promise((_,r)=>{ f=r; });
+  const w=await Promise.race([window.Tesseract.createWorker('deu',1,{workerPath:u('worker.min.js'),workerBlobURL:false,corePath:u('tesseract-core-simd-lstm.wasm.js'),langPath:u('').replace(/\/$/,''),cacheMethod:'none',logger:m=>{ if (m.status==='recognizing text') scStand(m.progress); },errorHandler:()=>f(new Error('netz'))}),fehler]);
+  await w.setParameters({tessedit_pageseg_mode:'11',user_defined_dpi:'220'}); OCR=w; return w; }
+function scStand(p){ const b=$('#scBar'); if (b&&UI.scan) b.style.width=Math.round((UI.scan.lauf+p)/UI.scan.von*100)+'%'; }
+async function scErkennen(c){ const w=await scWorker(), bl=await new Promise(r=>c.toBlob(r,'image/png')), {data}=await w.recognize(bl,{},{blocks:true,text:false}); const z=(data.blocks||[]).flatMap(b=>b.paragraphs.flatMap(p=>p.lines));
+  const li=[]; z.forEach(l=>{ const b=l.baseline; if (b&&b.x1-b.x0>c.width*.08) li.push({y:(b.y0+b.y1)/2,s:(b.y1-b.y0)/(b.x1-b.x0)}); }); const st=li.map(l=>Math.atan(l.s)).sort((a,b)=>a-b);
+  return {w:z.flatMap(l=>l.words.map(x=>({t:x.text,c:x.confidence,x0:x.bbox.x0,x1:x.bbox.x1,y0:x.bbox.y0,y1:x.bbox.y1}))),linien:li,winkel:st.length>3?st[st.length>>1]:0}; }
+// Zweite Lesung: jede Betragszelle einzeln, nur Ziffern. Stimmen beide überein, gilt der Betrag als sicher.
+async function scZellen(c,r,gilt){ const w=await scWorker(); await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.,'}); const felder=SCF.map(x=>x[0]).filter(k=>r.f[k]);
+  const lies=async(x0,x1,y,h)=>{ const s=Math.min(3,64/h), q=scCanvas((x1-x0)*s+40,h*s+40), g=q.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,q.width,q.height); g.imageSmoothingQuality='high'; g.drawImage(c,x0,y-h/2,x1-x0,h,20,20,(x1-x0)*s,h*s); const bl=await new Promise(z=>q.toBlob(z,'image/png')), {data}=await w.recognize(bl); return scBetrag(data.text); };
+  try{ for (const k of felder){ if (!gilt()) return; const f=r.f[k];
+      if (f.geld.length){ let v=0,alle=true,s1=true,s2=true; for (const g of f.geld){ const n=await lies(Math.max(0,g.x0-f.h*.5),Math.min(c.width,Math.max(g.x1+f.h*.5,f.zelle.x1)),g.ry,f.h*1.55); s1=s1&&g.sicher; if (n){ v+=n.v; s2=s2&&n.sicher; } else alle=false; }
+        if (alle&&Math.abs(v-f.v)<.005) f.ok=s1||s2; else { f.ok=false; if (alle&&!s1&&s2&&Math.floor(v)===Math.floor(f.v)) f.v=v; else if (alle) f.v2=v; } }
+      else { const n=await lies(Math.max(0,f.zelle.x0),Math.min(c.width,f.zelle.x1),f.zelle.y,f.h*1.8); if (n){ f.v2=n.v; f.leer=true; } }
+    } } finally{ await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''}); }
+  const W=()=>{ const o={}; SCF.forEach(([k])=>o[k]=r.f[k]?r.f[k].v||0:0); return o; }, Y=r.jahr||2026; felder.forEach(k=>{ const f=r.f[k]; if (f.leer){ if (f.v2>0&&k!=='fahrt'&&!scPruef(k,f.v2,{...W(),[k]:f.v2},Y)) f.v=f.v2; f.ok=false; } else if (f.v2!=null){ const o=W(); if (scPruef(k,f.v,o,Y)&&!scPruef(k,f.v2,{...o,[k]:f.v2},Y)) f.v=f.v2; } });
+  const so=r.f.soli, ls=r.f.lst; if (so&&!so.ok&&so.v>0&&so.v<10&&ls&&ls.v<(JAHRE[Y]||JAHRE[2026]).soli) so.v=0; } // eine einzelne 0 wird leicht als 9 gelesen
+async function scStart(file){
+  fotoBis=0; const alt=UI.scan&&UI.scan.fertig?UI.scan:null; if (alt) scMerken(); const id=uid();
+  UI.scan={id,laeuft:true,lauf:0,von:2,alt}; render(); sto(0); const gilt=()=>S&&UI.scan&&UI.scan.id===id;
+  try{ const img=await scBild(file); let c=scVorbereiten(img), e=await scErkennen(c); if (!gilt()) return; UI.scan.lauf=1;
+    let r=scLesen(e.w,e.linien);
+    if (Math.abs(e.winkel)>.006||r.treffer<5){ // schief oder kaum etwas gefunden: geraderichten, sonst um 90° gedreht versuchen
+      const v=Math.abs(e.winkel)>.006?[e.winkel]:[]; if (r.treffer<2&&img.naturalWidth>img.naturalHeight) v.push(Math.PI/2,-Math.PI/2);
+      UI.scan.von=1+v.length; for (const a of v){ let q=img; if (Math.abs(a)>1){ q=scCanvas(img.naturalHeight,img.naturalWidth); const g=q.getContext('2d'); g.translate(q.width/2,q.height/2); g.rotate(-a); g.drawImage(img,-img.naturalWidth/2,-img.naturalHeight/2); } const c2=scVorbereiten(q,Math.abs(a)>1?0:a), e2=await scErkennen(c2); if (!gilt()) return; UI.scan.lauf++; const r2=scLesen(e2.w,e2.linien); if (r2.treffer>=r.treffer){ r=r2; c=c2; } if (r.treffer>=5) break; } }
+    if (!r.treffer&&!alt) throw new Error('Auf dem Foto war keine Lohnsteuerbescheinigung zu erkennen. Fotografiere sie gerade von oben, bei gutem Licht, so dass die Beträge rechts gut lesbar sind.');
+    UI.scan.lauf=UI.scan.von-.1; scStand(0); await scZellen(c,r,gilt); if (!gilt()) return;
+    const F0=alt?alt.f:{}, f={}; SCF.forEach(([k])=>{ const n=r.f[k], o=F0[k]; let x=o&&o.v!=null&&!(n&&n.v!=null&&n.ok&&!o.ok&&!o.hand)?o:null; if (!x&&n){ const b=n.box, bw=Math.min(c.width,b.x1)-Math.max(0,b.x0), bh=b.y1-b.y0, sc=Math.min(1,900/bw), q=scCanvas(bw*sc,bh*sc); q.getContext('2d').drawImage(c,Math.max(0,b.x0),b.y0,bw,bh,0,0,q.width,q.height); x={v:n.v,ok:n.ok,bild:q.toDataURL('image/jpeg',.7)}; } f[k]=x||o||{v:null}; });
+    UI.scan={id,fertig:true,f,jahr:JAHRE[r.jahr]?r.jahr:alt?alt.jahr:S.jahr,erkannt:!!JAHRE[r.jahr]||!!(alt&&alt.erkannt),name:(alt&&alt.name)||r.name,klasse:(alt&&alt.klasse)||r.klasse}; render(); sto(0);
+  }catch(e){ if (!gilt()) return; const netz=e.message==='netz'||/import|load|fetch|network/i.test(String(e.message||e)); UI.scan=alt?Object.assign(alt,{fehler:''}):{}; UI.scan.fehler=netz?'Die Texterkennung ließ sich nicht laden. Beim ersten Mal brauchst du Internet. Versuch es dann noch einmal.':e.message||'Das hat nicht geklappt. Versuch es mit einem neuen Foto.'; render(); sto(0); } }
+function scMerken(){ const s=UI.scan; if (!s||!s.fertig||!$('#sc-brutto')) return; SCF.forEach(([k])=>{ const e=$('#sc-'+k).value.trim(), v=e===''?null:parseNum(e); if (v!==s.f[k].v){ s.f[k].v=v; s.f[k].hand=true; s.f[k].ok=true; } }); s.name=$('#scName').value.trim(); s.klasse=$('#scKlasse').value; s.jahr=Number($('#scJahr').value); }
+function scUebernehmen(){ scMerken(); const s=UI.scan, Z=S.jahre[s.jahr], p=Z.p[Z.veranlagung==='zusammen'?UI.pers:0], w={name:s.name,klasse:s.klasse||'1'}; SCF.forEach(([k])=>{ w[k]=s.f[k].v||0; });
+  if (!w.brutto){ s.fehler='Der Bruttoarbeitslohn fehlt noch. Trage ihn ein oder mach ein neues Foto.'; render(); sto(0); return; }
+  const da=p.jobs.find(j=>nz(j.brutto)===w.brutto)||p.jobs.find(j=>!nz(j.brutto)); if (da){ if (!w.name) delete w.name; if (!s.klasse) delete w.klasse; Object.assign(da,w); } else p.jobs.push(job(w));
+  const y=s.jahr, anders=y!==S.jahr; S.jahr=y; UI.scan=null; if (OCR){ OCR.terminate(); OCR=null; } scheduleSave(); back(); UI.arbMsg=`Übernommen${anders?` für das Steuerjahr ${y}. Die App zeigt jetzt dieses Jahr`:''}. Prüfe bei Gelegenheit noch die Steuerklasse.`; render(); sto(0); }
+const scKnopf=(id,l,c='primary')=>`<label class="btn ${c}" for="${id}" style="display:grid;place-items:center;text-align:center;cursor:pointer">${l}</label><input id="${id}" class="sr" type="file" accept="image/*" data-foto="1">`;
+function scanView(){ const s=UI.scan||{}; const f=s.fehler?`<div class="note bad" style="margin:0 0 12px" role="alert">${esc(s.fehler)}</div>`:'';
+  if (s.laeuft) return `<h1 class="title">Foto wird gelesen</h1><div class="card stack"><p style="margin:0">Das dauert etwa 10 bis 30 Sekunden. Beim ersten Mal wird zusätzlich die Texterkennung geladen (rund 5 MB).</p><div class="bar" role="progressbar" aria-label="Fortschritt"><span id="scBar" style="width:2%;background:var(--accent)"></span></div></div>`;
+  if (!s.fertig) return `<h1 class="title">Lohnsteuer&shy;bescheinigung</h1>${f}<div class="card stack"><p style="margin:0"><b>So klappt das Foto am besten</b></p><ul style="margin:0;padding-left:20px"><li>Blatt flach hinlegen, gerade von oben fotografieren</li><li>Helles Licht, kein Schatten auf den Beträgen</li><li>Die Tabelle mit den Nummern 3 bis 27 füllt das Bild</li></ul>${scKnopf('scFoto1','Foto aufnehmen oder auswählen')}</div>
+   <p class="hint">Das Foto bleibt auf deinem Gerät. Die App liest es dort aus und speichert es nicht. Hast du ein PDF bekommen, mach davon einen Screenshot.</p>`;
+  const W={}; SCF.forEach(([k])=>W[k]=s.f[k].v||0); const off=SCF.filter(([k])=>s.f[k].v==null&&s.f[k].bild).length;
+  return `<h1 class="title">Bitte prüfen</h1>${f}<div class="note info" style="margin:0 0 12px"><span>Vergleiche jeden Betrag mit dem Bildausschnitt darüber. Texterkennung kann sich irren.</span></div>
+  <div class="card"><div class="row"><label class="l" for="scJahr">Steuerjahr${s.erkannt?'':'<small>Nicht erkannt, bitte wählen</small>'}</label><select id="scJahr" class="in">${Object.keys(JAHRE).reverse().map(y=>`<option ${+y===s.jahr?'selected':''}>${y}</option>`).join('')}</select></div>
+   <div class="row"><label class="l" for="scName">Arbeitgeber</label><span class="fld nounit wide"><input id="scName" class="in text" value="${esc(s.name||'')}" autocomplete="off"></span></div>
+   <div class="row"><label class="l" for="scKlasse">Steuerklasse</label><select id="scKlasse" class="in">${[['','bitte wählen'],['1','I'],['2','II'],['3','III'],['4','IV'],['4F','IV mit Faktor'],['5','V'],['6','VI']].map(([k,l])=>`<option value="${k}" ${k===(s.klasse||'')?'selected':''}>${l}</option>`).join('')}</select></div></div>
+  <div class="sec">Beträge</div><div class="card">${SCF.map(([k,l,n])=>{ const x=s.f[k], p=scPruef(k,x.v,W,s.jahr), t=x.v==null?(x.bild?'Nichts gelesen. Leer lassen, wenn dort nichts steht':'Nicht gefunden'):p||(!x.ok?'Unsicher gelesen, bitte prüfen':''); return `<div class="item">${x.bild?`<img src="${x.bild}" alt="Ausschnitt aus dem Foto zu ${esc(l)}" style="width:100%;display:block;border-radius:8px;background:#fff">`:''}
+   <div class="row" style="padding:0;border:0"><label class="l" for="sc-${k}">${l}<small>Nr. ${n}</small>${t?`<small style="color:var(--warn)">${esc(t)}</small>`:''}</label><span class="fld"><input id="sc-${k}" class="in" inputmode="decimal" autocomplete="off" value="${x.v==null?'':esc(x.v.toFixed(2).replace('.',','))}" placeholder="leer"><span class="u">€</span></span></div></div>`; }).join('')}</div>
+  <div class="btnrow" style="margin-top:14px"><button class="btn primary" type="button" data-act="scOk" style="flex:1">Übernehmen</button></div>
+  <div class="btnrow" style="margin-top:10px">${scKnopf('scFoto2',off?'Weiteres Foto für fehlende Beträge':'Weiteres Foto','')}<button class="btn" type="button" data-act="scNeu">Neu anfangen</button></div>
+  <p class="hint">Ein weiteres Foto ergänzt nur, was fehlt oder unsicher war. Näher am Blatt wird es genauer.</p>`; }
+document.addEventListener('click',e=>{ if (e.target.dataset&&e.target.dataset.foto) fotoBis=Date.now()+5*60000; },true);
+document.addEventListener('cancel',e=>{ if (e.target.dataset&&e.target.dataset.foto) fotoBis=0; },true);
+document.addEventListener('change',e=>{ if (e.target.dataset&&e.target.dataset.foto&&e.target.files[0]&&S) scStart(e.target.files[0]); });
+
 /* ================= Interaktion ================= */
 const NEU={job,weg,objekt,selbst,kind};
 function lesBeleg(){ const g=i=>$('#'+i), b=UI.bf; if (!g('bKat')) return; b.kat=g('bKat').value; b.betrag=parseNum(g('bBetrag').value); b.datum=g('bDatum').value; b.text=g('bText').value.trim(); b.firma=g('bFirma').value.trim(); b.da=g('bDa').checked; if (g('bAnteil')) b.anteil=g('bAnteil').value.trim()===''?1:Math.min(1,Math.max(0,parseNum(g('bAnteil').value)/100)); if (g('bNd')) b.nd=Math.max(1,parseNum(g('bNd').value)||1); if (g('bPers')) b.person=Number(g('bPers').value); }
@@ -978,7 +1116,7 @@ function onInput(e){ const el=e.target;
   if (p==='jahr'){ UI.msg=UI.vmMsg=''; UI.confirm=null; }
   if (e.type==='change'&&['sel','seln','chk'].includes(t)){ const y=sy(),id=el.id; render(); sto(y); const n=document.getElementById(id); if (n) n.focus({preventScroll:true}); } else refresh();
   scheduleSave(); }
-function nav(o){ Object.assign(UI,{confirm:null,msg:'',vmMsg:''},o); render(); sto(0); }
+function nav(o){ Object.assign(UI,{confirm:null,msg:'',vmMsg:'',arbMsg:'',scan:null,di:null},o); render(); sto(0); }
 let stapel=[];
 function onClick(e){
   const tb=e.target.closest('[data-tab]'); if (tb){ stapel=[]; UI.bf=null; UI.bMsg=''; nav({tab:tb.dataset.tab,sub:null}); return; }
@@ -1007,6 +1145,10 @@ function onClick(e){
   else if (a==='txt') kopiere(alsText(),'Kopiert. Du kannst den Text jetzt zum Beispiel in eine E-Mail einfügen.');
   else if (a==='mail') kopiere(mailText(),'E-Mail-Text kopiert. Häng das PDF an, bevor du sie abschickst.');
   else if (a==='vmImport') vmImport();
+  else if (a==='diOk') diUebernehmen();
+  else if (a==='diNein'){ UI.di=null; bleib(); }
+  else if (a==='scOk') scUebernehmen();
+  else if (a==='scNeu'){ UI.scan=null; render(); sto(0); }
   else if (a==='vmLokal') vmImport('lokal');
   else if (a==='vmFace') vmImport('face');
   else if (a==='clearNotice'){ UI.notice=''; bleib(); }
@@ -1027,7 +1169,7 @@ document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.targ
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '1';
+const WEBVER = '2';
 const WEB_KEY = 'st.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1347,7 +1489,7 @@ function openApp(){
 /* Sperren, wenn die App länger im Hintergrund war (nur mit Face ID) */
 document.addEventListener('visibilitychange',()=>{
   if (document.hidden){ hiddenAt=Date.now(); if (saveTimer) saveNow(); return; }
-  if (S && LOCKS && (LOCKS.prf||LOCKS.gate) && hiddenAt && Date.now()-hiddenAt>60000){
+  if (S && LOCKS && (LOCKS.prf||LOCKS.gate) && hiddenAt && Date.now()-hiddenAt>60000 && Date.now()>fotoBis){
     const v = CUR_VAULT ? JSON.parse(CUR_VAULT) : null;
     KEY=null; S=null; ECHT=null; DEKRAW=null; stapel=[]; UI.sub=null; UI.bf=null;
     if (v) showUnlock(v,'Gesperrt. Entsperre mit Face ID.');
