@@ -918,7 +918,7 @@ function buildPdf(){
   const ende=()=>{ pages.forEach((p,i)=>{ ops=p; L(M-4,C.line,.5); T(`Erstellt am ${fmtDate(todayISO())}`,M,M-17,{size:8,color:C.muted}); T(`Seite ${i+1} von ${pages.length}`,W-M,M-17,{size:8,color:C.muted,align:'right'}); }); return pdfDatei(pages,W,H,`${fuerBerater()?'Steuerunterlagen':'ELSTER-Vorlage'} ${Y}`); };
   page();
   if (fuerBerater()){ // schlichte Liste, nur eigene Angaben
-    T(`Meine Unterlagen für die Steuererklärung ${Y}`,M,y-12,{size:17,bold:true}); y-=30; if (ECHT){ T('BEISPIEL, keine echten Daten',M,y,{size:10,color:C.muted}); y-=14; }
+    T(`Unterlagen für die Steuererklärung ${Y}`,M,y-12,{size:17,bold:true}); y-=30; if (ECHT){ T('BEISPIEL, keine echten Daten',M,y,{size:10,color:C.muted}); y-=14; }
     const kopf=(t,h)=>{ cur=''; need(h); y-=14; T(t,M,y-2,{size:12,bold:true}); y-=9; L(y,C.ink,.7); cur=t; };
     const zeile=(z,b)=>{ const u=z.map(c=>umbruch(c[0]??'',c[2],10,b)), h=Math.max(...u.map(x=>x.length))*12.5+5; need(h); u.forEach((ls,i)=>ls.forEach((t,k)=>T(t,z[i][3]?z[i][1]+z[i][2]:z[i][1],y-12-k*12.5,{size:10,bold:b,align:z[i][3]?'right':'left'}))); y-=h; };
     einfach().forEach(a=>{ kopf(a.t,a.kv?Math.min(200,34+a.kv.length*18):70);
@@ -1139,7 +1139,7 @@ function einfach(){
   const da=unterlagen().filter(u=>j.check[u[0]]).map(u=>u[1]); if (da.length) A.push({t:'Diese Unterlagen lege ich bei',pt:da});
   return A; }
 const fuerBerater=()=>UI.weg==='berater';
-function einfachText(){ let t=`Meine Unterlagen für die Steuererklärung ${S.jahr}${ECHT?' (Beispiel)':''}\n`; einfach().forEach(a=>{ t+=`\n${a.t}\n`; (a.kv||[]).forEach(r=>t+=`  ${r[0]}: ${wert(r[1])}\n`); (a.li||[]).forEach(r=>t+=`  ${r[2]?r[2]+' ':''}${r[0]}${r[1]?': '+r[1]:''}: ${eur(r[3])}\n`); if (a.summe!=null) t+=`  Summe: ${eur(a.summe)}\n`; (a.pt||[]).forEach(p=>t+=`  - ${p}\n`); }); const n=J().notiz.trim(); if (n) t+=`\nFragen\n  ${n.replace(/\n/g,'\n  ')}\n`; return t; }
+function einfachText(){ let t=`Unterlagen für die Steuererklärung ${S.jahr}${ECHT?' (Beispiel)':''}\n`; einfach().forEach(a=>{ t+=`\n${a.t}\n`; (a.kv||[]).forEach(r=>t+=`  ${r[0]}: ${wert(r[1])}\n`); (a.li||[]).forEach(r=>t+=`  ${r[2]?r[2]+' ':''}${r[0]}${r[1]?': '+r[1]:''}: ${eur(r[3])}\n`); if (a.summe!=null) t+=`  Summe: ${eur(a.summe)}\n`; (a.pt||[]).forEach(p=>t+=`  - ${p}\n`); }); const n=J().notiz.trim(); if (n) t+=`\nFragen\n  ${n.replace(/\n/g,'\n  ')}\n`; return t; }
 function einfachCsv(){ const z=[['Bereich','Bezeichnung','Beschreibung','Datum','Wert']]; einfach().forEach(a=>{ (a.kv||[]).forEach(r=>z.push([a.t,r[0],'','',r[1]])); (a.li||[]).forEach(r=>z.push([a.t,r[0],r[1],r[2],r[3]])); (a.pt||[]).forEach(p=>z.push([a.t,p,'','',''])); }); return z; }
 
 /* ================= Ausgaben-Helfer: Fragen und Suche ================= */
@@ -1349,7 +1349,7 @@ document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.targ
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '5';
+const WEBVER = '6';
 const WEB_KEY = 'st.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
