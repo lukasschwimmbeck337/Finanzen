@@ -1,0 +1,1380 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F2F3F5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D1014" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>body{margin:0}</style>
+<title>Steuern</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Steuern">
+<meta name="referrer" content="no-referrer">
+<style>
+
+/* Layout: iOS-artige Listen in einer schmalen Spalte, Tab-Leiste unten, Sperrbildschirm davor */
+:root{
+  --bg:#F2F3F5; --surface:#FFFFFF; --field:#F6F7F9; --fg:#141A21; --muted:#5C6672; --line:#E0E4E9;
+  --accent:#7A3557; --accent-fg:#FFFFFF; --accent-soft:#F5E6ED;
+  --pos:#1F7A3A; --neg:#B3261E; --warn:#8F5B00; --warn-soft:#FBF1DC; --neg-soft:#FBE7E5;
+  --c1:#7A3557; --c2:#C0892C; --c3:#4E78A8; --c4:#A0617B; --c5:#7E8C87;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-display:ui-rounded,-apple-system,BlinkMacSystemFont,"SF Pro Rounded","Segoe UI",Roboto,sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0D1014; --surface:#161B21; --field:#1D232A; --fg:#E7EBF0; --muted:#949DA8; --line:#283039;
+  --accent:#E39ABB; --accent-fg:#320F20; --accent-soft:#371F2B;
+  --pos:#6CCB86; --neg:#FF8A80; --warn:#E5B24C; --warn-soft:#2E2512; --neg-soft:#331A18;
+  --c1:#E39ABB; --c2:#D9A54A; --c3:#8EA3D8; --c4:#CB8EA7; --c5:#8C9A95; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0D1014; --surface:#161B21; --field:#1D232A; --fg:#E7EBF0; --muted:#949DA8; --line:#283039;
+  --accent:#E39ABB; --accent-fg:#320F20; --accent-soft:#371F2B;
+  --pos:#6CCB86; --neg:#FF8A80; --warn:#E5B24C; --warn-soft:#2E2512; --neg-soft:#331A18;
+  --c1:#E39ABB; --c2:#D9A54A; --c3:#8EA3D8; --c4:#CB8EA7; --c5:#8C9A95; color-scheme:dark}
+
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--font);-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit}
+.num,.kpi,[data-k]{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.neg{color:var(--neg)}
+.pos{color:var(--pos)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- Sperrbildschirm ---------- */
+.lock{min-height:100%;display:grid;place-items:center;padding-block:32px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.lock-inner{width:100%;max-width:360px;display:flex;flex-direction:column;gap:14px;text-align:center}
+.mark{width:64px;height:64px;border-radius:18px;background:var(--accent);color:var(--accent-fg);display:grid;place-items:center;margin:0 auto 4px}
+.lock h1{font:700 28px/1.15 var(--font-display);margin:0;letter-spacing:-.01em}
+.lock form{display:flex;flex-direction:column;gap:10px;margin-top:6px}
+.lock input,.lock textarea{font:inherit;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%}
+.lock textarea{font-size:13px;font-family:ui-monospace,Menlo,monospace;min-height:90px;resize:vertical}
+.err{color:var(--neg);min-height:1.2em;margin:0;font-size:14px}
+.fine{font-size:12.5px;color:var(--muted);margin:8px 0 0;text-wrap:pretty}
+.link{background:none;border:0;color:var(--accent);font-weight:600;padding:8px;cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Buttons ---------- */
+.btn{border:0;border-radius:12px;padding:12px 16px;font-weight:600;cursor:pointer;background:var(--accent-soft);color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg)}
+.btn.danger{background:var(--neg-soft);color:var(--neg)}
+.btn.small{padding:8px 12px;font-size:14px;border-radius:10px}
+.btn[disabled]{opacity:.5}
+.add{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:12px 14px;color:var(--accent);font-weight:600;cursor:pointer;text-align:left}
+.del{flex:none;width:32px;height:32px;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.del:hover,.del:active{background:var(--neg-soft);color:var(--neg)}
+
+/* ---------- App-Gerüst ---------- */
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--bg);background:color-mix(in srgb,var(--bg) 86%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(14px);backdrop-filter:saturate(1.6) blur(14px)}
+.topbar-in{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:8px;min-height:46px;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+.topbar .spacer{flex:1}
+.iconbtn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent);font-weight:600;padding:8px 6px;cursor:pointer;font-size:16px}
+.status{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:5px}
+.status i{width:7px;height:7px;border-radius:50%;background:var(--pos);display:inline-block}
+.status.busy i{background:var(--warn)}
+main{max-width:680px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:2px calc(96px + env(safe-area-inset-bottom,0px))}
+h1.title{font:700 30px/1.15 var(--font-display);letter-spacing:-.015em;margin:4px 2px 14px;text-wrap:balance}
+.title-row{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.title-row h1{margin-bottom:14px}
+.sec{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:24px 4px 8px;font-size:12.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:600}
+.sec span[data-k]{text-transform:none;letter-spacing:0;font-size:13px}
+.hint{font-size:13px;color:var(--muted);margin:8px 4px 0;text-wrap:pretty}
+
+.card{background:var(--surface);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;border-top:1px solid var(--line);min-height:46px}
+.card>.row:first-child,.card>:first-child .row:first-child{border-top:0}
+.row .l{min-width:0;flex:1}
+.row .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row .r small,.row .l small{display:block;font-size:12.5px;color:var(--muted)}
+.row.total{font-weight:650}
+.row.sub{padding-left:28px;font-size:14px;color:var(--muted)}
+.row.go{cursor:pointer}
+.chev{color:var(--muted);flex:none}
+.row>span>.fld{width:100%}.row>span[style]{flex:none}
+
+/* Eingabefelder (16px, damit iOS nicht zoomt) */
+.fld{position:relative;display:block}
+.in{font:inherit;font-size:16px;width:100%;border:1px solid var(--line);background:var(--field);color:var(--fg);border-radius:10px;padding:8px 26px 8px 10px;text-align:right;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.in.text,.in.date{text-align:left;padding-right:10px}
+.in:focus{outline:none;border-color:var(--accent);background:var(--surface)}
+.fld .u{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.fld.nounit .in{padding-right:10px}
+.name{font:inherit;font-size:16px;font-weight:600;border:1px solid transparent;background:transparent;color:var(--fg);border-radius:8px;padding:5px 6px;margin-left:-7px;width:100%;min-width:0}
+.name:focus{outline:none;border-color:var(--accent);background:var(--field)}
+select.in{text-align:left;padding-right:28px;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 15px) 52%,calc(100% - 10px) 52%;background-size:5px 5px;background-repeat:no-repeat}
+label.cap{display:block;font-size:12px;color:var(--muted);margin:0 0 4px 2px}
+
+/* Positions-Zeilen */
+.item{padding:10px 14px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.card>.item:first-child{border-top:0}
+.item-h{display:flex;align-items:center;gap:6px}
+.item-g{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;align-items:end}
+.item-g.three{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) auto}
+.item-g .out{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;align-self:center}
+.item-g .out small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+@media (max-width:380px){.item-g.three{grid-template-columns:1fr 1fr}.item-g.three .out{grid-column:1/-1;display:flex;justify-content:space-between;gap:8px}}
+
+/* Kennzahlen */
+.hero{padding:16px 16px 14px;display:flex;flex-direction:column;gap:14px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.lbl{font-size:12.5px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+.kpi{font:700 26px/1.15 var(--font-display);letter-spacing:-.02em;margin-top:2px;overflow-wrap:anywhere}
+.kpi.sm{font-size:20px}
+.subl{font-size:13px;color:var(--muted);margin-top:2px}
+
+/* Verteilungsbalken */
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
+.bar>span{display:block;height:100%;min-width:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--muted)}
+.legend b{color:var(--fg);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:0}
+.note{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;font-size:14px;margin-top:12px;text-wrap:pretty}
+.note.warn{background:var(--warn-soft);color:var(--warn)}
+.note.bad{background:var(--neg-soft);color:var(--neg)}
+.note.info{background:var(--accent-soft);color:var(--accent)}
+.note button{margin-left:auto;flex:none}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px;background:var(--accent-soft);color:var(--accent)}
+.chip.bad{background:var(--neg-soft);color:var(--neg)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+
+/* Donut */
+.donut-wrap{display:grid;grid-template-columns:132px 1fr;gap:16px;align-items:center}
+.donut-wrap .legend{flex-direction:column;flex-wrap:nowrap;gap:7px}
+.legend .lrow{display:flex;justify-content:space-between;gap:10px}
+
+/* Tabellen */
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:10px 12px;text-align:right;white-space:nowrap;border-top:1px solid var(--line)}
+th{font-size:12px;color:var(--muted);font-weight:600;border-top:0}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--surface)}
+tr.em td{font-weight:650}
+
+/* Fonds-Details */
+details.item{gap:0}
+details.item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px}
+details.item>summary::-webkit-details-marker{display:none}
+details.item>summary .l{flex:1;min-width:0}
+details.item>summary .l b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+details.item>summary .l small{color:var(--muted);font-size:12.5px}
+details.item>summary .r{text-align:right;white-space:nowrap}
+details.item>summary .r small{display:block;font-size:12.5px}
+details.item[open]>summary .chev{transform:rotate(90deg)}
+details.item .body{display:flex;flex-direction:column;gap:10px;padding-top:12px}
+
+/* Segment */
+.seg{display:inline-flex;background:var(--field);border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+/* Diagramm */
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart text{fill:var(--muted);font-size:10px;font-family:var(--font)}
+
+/* Tab-Leiste */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--surface);background:color-mix(in srgb,var(--surface) 90%,transparent);-webkit-backdrop-filter:saturate(1.6) blur(16px);backdrop-filter:saturate(1.6) blur(16px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+.tabbar-in{max-width:680px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 2px 6px;font-size:10.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.tab svg{width:25px;height:25px}
+.tab[aria-current="page"]{color:var(--accent)}
+
+textarea.code{font:12.5px/1.4 ui-monospace,Menlo,monospace;width:100%;min-height:110px;border:1px solid var(--line);border-radius:10px;background:var(--field);color:var(--fg);padding:10px;resize:vertical}
+.stack{display:flex;flex-direction:column;gap:10px;padding:14px}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+@media (prefers-reduced-motion:no-preference){.bar>span{transition:width .25s ease}}
+
+/* Ergänzungen Vermietung */
+.tabbar-in{grid-template-columns:repeat(5,1fr)}
+.row .fld{width:170px;flex:none}
+.row .fld.wide{width:210px}
+@media (max-width:380px){.row .fld{width:140px}}
+.row a{color:var(--accent);text-decoration:none;font-weight:600}
+.unitline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.when{font-size:12.5px;color:var(--muted)}
+.sumhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;font-weight:650;background:var(--field);border-bottom:1px solid var(--line)}
+textarea.in{text-align:left;min-height:80px;resize:vertical;padding:10px;font-size:16px}
+.fld.wu .in{padding-right:46px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
+.grid2 .full{grid-column:1/-1}
+.objbar{display:flex;flex-direction:column;gap:10px}
+.objbar .brow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;font-size:14px}
+.objbar .track{grid-column:1/-1;height:10px;border-radius:5px;background:var(--line);overflow:hidden;display:flex}
+.objbar .track span{display:block;height:100%}
+.kpi.xl{font-size:34px;margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--field);border-radius:12px;padding:10px 10px 9px;min-width:0}
+.tile .lbl{font-size:12px}
+.tile .tv{font:700 18px/1.2 var(--font-display);margin-top:3px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .subl{font-size:12px}
+.status{font-size:13px}
+.note b{font-weight:650}
+.law .body p{margin:0 0 8px;font-size:14.5px;line-height:1.5;text-wrap:pretty}
+.law .body ul,.law .body ol{margin:0 0 8px;padding-left:20px;font-size:14.5px;line-height:1.5}
+.law .body li{margin:3px 0}
+.law details.item>summary{padding:4px 0}
+.law .body{padding-top:8px!important}
+#dataBtn.on{color:var(--fg)}
+.seg button{font-size:14px}
+.empty{padding:16px 14px;color:var(--muted);font-size:14px}
+
+/* Ergänzungen Steuern */
+.lock .btn{min-height:46px}
+.yr{width:112px;margin-bottom:14px}
+.sw{appearance:none;-webkit-appearance:none;flex:none;width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.sw:checked{background:var(--accent)}.sw:checked::after{left:21px}
+.ck{appearance:none;-webkit-appearance:none;flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--muted);margin:0;cursor:pointer;display:grid;place-items:center}
+.ck:checked{background:var(--accent);border-color:var(--accent)}
+.ck:checked::after{content:"";width:6px;height:11px;border:solid var(--accent-fg);border-width:0 2.4px 2.4px 0;transform:rotate(45deg) translate(-1px,-1px)}
+.row label.l{cursor:pointer}
+.row select.in{width:170px;flex:none}
+.row .r{white-space:normal;max-width:52%}
+.row .r.nw{white-space:nowrap}
+.zl{font-size:12px;color:var(--accent);font-weight:600}
+.step{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:12px 14px;border-top:1px solid var(--line)}
+.step:first-child{border-top:0}
+.step b{font-weight:600}.step .num{font-weight:600}
+.step p{grid-column:1/-1;margin:0;font-size:13.5px;color:var(--muted);text-wrap:pretty}
+.step .track{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:3px 0}
+.step .track span{display:block;height:100%;background:var(--accent)}
+.step.res{background:var(--accent-soft)}
+.law .body p{margin:0 0 8px;font-size:15px;line-height:1.5;text-wrap:pretty}
+.law .body ul,.law .body ol{margin:0 0 8px;padding-left:20px;font-size:15px;line-height:1.5}
+.law .body li{margin:4px 0}
+details.item>summary{min-height:30px}
+details.item>summary .l b{white-space:normal}
+.go-btn{width:100%;background:none;border:0;border-top:1px solid var(--line);text-align:left;font:inherit;color:inherit}
+.card>.go-btn:first-child{border-top:0}
+.seg{max-width:100%}.seg button{min-height:36px}
+.seg.full{display:flex}.seg.full button{flex:1}
+.btn,.add{min-height:44px}.btn.small{min-height:36px}
+.del{width:40px;height:40px}
+.chart text{font-size:11px}
+@media(max-width:380px){.row select.in{width:145px}}
+
+.lkbody,.lkcol{display:flex;flex-direction:column;gap:10px;margin-top:4px;text-align:left}
+.lock input[type=text]{font:inherit;font-size:17px;padding:13px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--fg);width:100%}
+#ulCode{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;text-transform:uppercase}
+.rcode{font:600 19px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.06em;text-align:center;background:var(--surface);border:1px dashed var(--line);border-radius:14px;padding:16px 10px;user-select:all;-webkit-user-select:all;word-break:break-all;color:var(--fg)}
+.lock #lockMsg b{color:var(--fg)}
+/* Web-App-Gerüst wie Finanzplanung v15: nur der Inhalt scrollt, Kopf- und Tab-Leiste bleiben fest */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+html,body,button,a,input,select,textarea,label{touch-action:manipulation}
+body::before{display:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;overflow:hidden}
+#app[hidden],.lock[hidden]{display:none!important}
+#app .topbar{position:relative;top:auto;flex:none;padding-top:env(safe-area-inset-top,0px)}
+#view{flex:1 1 auto;width:100%;max-width:none;margin:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding-left:max(16px,env(safe-area-inset-left,0px),calc((100% - 680px)/2));padding-right:max(16px,env(safe-area-inset-right,0px),calc((100% - 680px)/2));padding-block:2px calc(96px + env(safe-area-inset-bottom,0px))}
+#app .tabbar{position:absolute}
+.lock{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;display:flex;flex-direction:column;padding-top:calc(32px + env(safe-area-inset-top,0px));padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
+.lock-inner{margin:auto}
+textarea.code{font-size:16px}
+.empty{padding:16px 14px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<div id="lock" class="lock">
+  <div class="lock-inner">
+    <div class="mark" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9.5 14.5l5-6"/><circle cx="9.7" cy="9" r=".9"/><circle cx="14.3" cy="14" r=".9"/></svg></div>
+    <h1>Steuern</h1>
+    <p id="lockMsg" class="muted" style="margin:0">Wird geladen …</p>
+<div id="lkBody" class="lkbody"></div>
+    <p class="err" id="lkErr" role="alert"></p>
+    <p class="fine">Deine Daten sind mit AES‑256 verschlüsselt und bleiben auf diesem Gerät. Die App baut keine Verbindung ins Internet auf.</p>
+    <p class="fine" id="verInfo" style="margin-top:0"></p>
+  </div>
+</div>
+<div id="app" hidden>
+  <div class="topbar"><div class="topbar-in">
+    <button id="backBtn" class="iconbtn" type="button" hidden><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg>Zurück</button>
+    <span id="saveStatus" class="status"><i></i>Gespeichert</span>
+    <span class="spacer"></span>
+    <button class="iconbtn" type="button" data-tab="daten" aria-label="Sicherheit &amp; Daten"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6"/><path d="M5 12v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6"/></svg>Daten</button>
+  </div></div>
+  <main id="view"></main>
+  <nav class="tabbar" aria-label="Bereiche"><div class="tabbar-in" id="tabs"></div></nav>
+</div>
+
+<script>
+(() => {
+'use strict';
+/* ================= Steuerwerte je Jahr ================= */
+const JAHRE = {
+  2023:{gfb:10908,z2:15999,z3:62809,z4:277825,a:979.18,b:192.59,c:966.53,d:9972.98,e:18307.73,soli:17543,av:26528,kfb:8952,kg:250,kbQ:2/3,kbMax:4000,pkm1:.30,uebung:3000,ehren:840,partei:1650,
+    pflicht:'2024-09-02',berater:'2025-06-02',frei:'2027-12-31'},
+  2024:{gfb:11784,z2:17005,z3:66760,z4:277825,a:954.80,b:181.19,c:991.21,d:10636.31,e:18971.06,soli:18130,av:27566,kfb:9540,kg:250,kbQ:2/3,kbMax:4000,pkm1:.30,uebung:3000,ehren:840,partei:1650,
+    pflicht:'2025-07-31',berater:'2026-04-30',frei:'2028-12-31'},
+  2025:{gfb:12096,z2:17443,z3:68480,z4:277825,a:932.30,b:176.64,c:1015.13,d:10911.92,e:19246.67,soli:19950,av:29344,kfb:9600,kg:255,kbQ:.8,kbMax:4800,pkm1:.30,uebung:3000,ehren:840,partei:1650,
+    pflicht:'2026-07-31',berater:'2027-03-01',frei:'2029-12-31'},
+  2026:{gfb:12348,z2:17799,z3:69878,z4:277825,a:914.51,b:173.10,c:1034.87,d:11135.63,e:19470.38,soli:20350,av:30826,kfb:9756,kg:259,kbQ:.8,kbMax:4800,pkm1:.38,uebung:3300,ehren:960,partei:3300,gewExtra:true,
+    pflicht:'2027-08-02',berater:'2028-02-29',frei:'2030-12-31'},
+};
+JAHRE[2027]=Object.assign({},JAHRE[2026],{vorlaeufig:true,pflicht:'2028-07-31',berater:'2029-02-28',frei:'2031-12-31'});
+const WK_PAUSCH=1230, SPARER=1000, GWG=952;
+const GDB={20:384,30:620,40:860,50:1140,60:1440,70:1780,80:2120,90:2460,100:2840,H:7400};
+const PFLEGE={2:600,3:1100,4:1800};
+
+/* Kategorien für Belege: Gruppe steuert die Berechnung */
+const KAT = {
+  arbeitsmittel:['Arbeitsmittel','wk','Laptop, Schreibtisch, Fachbücher, Werkzeug, Arbeitskleidung'],
+  fortbildung:['Fortbildung / Zweitstudium','wk','Kursgebühren, Studium nach erster Ausbildung, Semesterbeitrag'],
+  gewerkschaft:['Gewerkschaft','wk','Mitgliedsbeitrag'],
+  verband:['Berufsverband','wk','Mitgliedsbeitrag, z. B. Ingenieurverband'],
+  reise:['Dienstreise','wk','Hotel, Bahn, Flug, Parken, soweit nicht erstattet'],
+  bewerbung:['Bewerbung','wk','Fotos, Fahrten, Porto'],
+  umzug:['Umzug (beruflich)','wk','Transport, Makler für Mietwohnung'],
+  telefon:['Telefon & Internet','wk','Beruflicher Anteil, ohne Nachweis 20 %, höchstens 20 € im Monat'],
+  wksonst:['Sonstige Werbungskosten','wk','Kontoführung pauschal 16 €, Arbeitsrechtsschutz, Steuerberatung zum Lohn'],
+  haftpflicht:['Haftpflicht (privat, Kfz)','vs','Beim Auto zählt nur der Haftpflicht-Teil'],
+  unfallbu:['Unfall / Berufsunfähigkeit / Risikoleben','vs','Jahresbeitrag'],
+  kvzusatz:['Krankenzusatz','vs','Zahn-, Reise-, Zusatzversicherung'],
+  kvbasis:['Kranken-/Pflegeversicherung selbst gezahlt','kv','Studentische oder freiwillige Versicherung, private Basisbeiträge'],
+  ruerup:['Basisrente (Rürup)','av','Jahresbeitrag laut Bescheinigung'],
+  spende:['Spende / Mitgliedsbeitrag','sa','Gemeinnützige Organisationen'],
+  partei:['Parteispende / Parteibeitrag','partei','50 % gehen direkt von der Steuer ab'],
+  studium:['Erstausbildung / Erststudium','ausb','Nur ohne abgeschlossene Ausbildung, bis 6.000 €'],
+  kinderbetreuung:['Kinderbetreuung','kb','Kita, Hort, Babysitter, unter 14 Jahren, per Überweisung'],
+  schulgeld:['Schulgeld','sg','30 % von Privatschulkosten, höchstens 5.000 € je Kind'],
+  kirche:['Kirchensteuer nachgezahlt','kist','Laut Bescheid. Erstattungen mit Minus eintragen'],
+  krankheit:['Krankheitskosten','agb','Zahnersatz, Brille, Zuzahlungen, soweit nicht erstattet'],
+  handwerker:['Handwerker (im eigenen Haushalt)','hw','Nur Arbeits- und Fahrtkosten, per Überweisung'],
+  dienst:['Haushaltsnahe Dienstleistung','dl','Putzhilfe, Garten, Winterdienst, Hausmeister laut Nebenkostenabrechnung'],
+  minijob:['Minijob im Haushalt','mj','Haushaltshilfe über die Minijob-Zentrale'],
+};
+const KGRP = [
+  ['Beruf',['arbeitsmittel','fortbildung','gewerkschaft','verband','reise','bewerbung','umzug','telefon','wksonst']],
+  ['Versicherungen',['haftpflicht','unfallbu','kvzusatz','kvbasis','ruerup']],
+  ['Privat',['spende','partei','studium','kinderbetreuung','schulgeld','kirche','krankheit']],
+  ['Haushalt',['handwerker','dienst','minijob']],
+];
+const PERSOENLICH=new Set(['wk','ausb']);
+
+/* ================= Berechnung ================= */
+function tarif(x,Y){ const t=JAHRE[Y]; x=Math.floor(Math.max(0,x)+1e-9); let s;
+  if (x<=t.gfb) return 0;
+  if (x<=t.z2){ const y=(x-t.gfb)/1e4; s=(t.a*y+1400)*y; }
+  else if (x<=t.z3){ const z=(x-t.z2)/1e4; s=(t.b*z+2397)*z+t.c; }
+  else if (x<=t.z4) s=.42*x-t.d; else s=.45*x-t.e;
+  return Math.floor(s+1e-9);
+}
+const tarifN=(x,Y,n)=>n===2?2*tarif(Math.floor(Math.max(0,x))/2,Y):tarif(x,Y);
+// Progressionsvorbehalt (§ 32b): Steuersatz mit Lohnersatz, angewendet auf das zvE
+function tarifP(x,le,Y,n){ x=Math.floor(Math.max(0,x)); if (!(le>0)||x<=0) return tarifN(x,Y,n); const b=x+Math.floor(le); const satz=Math.floor(tarifN(b,Y,n)/b*1e6)/1e6; return Math.floor(x*satz); }
+function soliVon(est,Y,n){ const f=JAHRE[Y].soli*n; if (est<=f) return 0; return Math.floor(Math.min(est*.055,(est-f)*.119)*100)/100; }
+const nz=v=>{ const n=Number(v); return isFinite(n)?n:0; };
+const jahrVon=b=>Number(String(b.datum||'').slice(0,4));
+
+// Anteil eines Belegs, der im Jahr Y zählt (Arbeitsmittel über 952 € werden abgeschrieben)
+function belegWert(b,Y){
+  const ant=b.anteil===''||b.anteil==null?1:nz(b.anteil), j=jahrVon(b), w=nz(b.betrag)*ant;
+  if (b.kat==='arbeitsmittel' && nz(b.betrag)>GWG && nz(b.nd)>1){
+    const mon=Math.round(nz(b.nd)*12), m0=Number(String(b.datum).slice(5,7))||1;
+    const von=(Y-j)*12+1-m0, start=Math.max(0,von), ende=Math.min(mon,von+12);
+    return Y<j||ende<=start?0:w/mon*(ende-start);
+  }
+  return j===Y?w:0;
+}
+function wegRechnen(w,Y){ const km=Math.floor(nz(w.km)), t=nz(w.tage), P=JAHRE[Y]; const satz=Math.min(km,20)*P.pkm1+Math.max(0,km-20)*.38; let v=t*satz; if (w.mittel!=='auto') v=Math.max(Math.min(v,4500),nz(w.oepnv)); return v; }
+function afaVon(o){ if (o.afaManuell!=='' && o.afaManuell!=null) return nz(o.afaManuell); return nz(o.gebaeude)*nz(o.afaSatz)*Math.min(12,nz(o.afaMonate))/12; }
+
+function rechne(S,Y){
+  const J=S.jahre[Y], P=JAHRE[Y], zus=J.veranlagung==='zusammen', n=zus?2:1, R={Y,n,p:[]};
+  const pers=zus?[0,1]:[0];
+  const bel=S.belege.map(b=>({b,v:belegWert(b,Y)})).filter(x=>x.v!==0).map(x=>(!zus&&x.b.person===1)?null:x).filter(Boolean);
+  R.belege=bel;
+  const sumK=(k,p)=>bel.filter(x=>x.b.kat===k&&(p==null||(x.b.person||0)===p)).reduce((a,x)=>a+x.v,0);
+  const sumG=(g,p)=>Object.keys(KAT).filter(k=>KAT[k][1]===g).reduce((a,k)=>a+sumK(k,p),0);
+  R.sumK=sumK;
+  // --- Arbeit
+  let lst=0,soliV=0,kistV=0,rvAN=0,rvAG=0,kv=0,pv=0,alv=0,nebenein=0;
+  R.arbeit=0;
+  pers.forEach(i=>{
+    const q=J.p[i], jobs=q.jobs, s=f=>jobs.reduce((a,j)=>a+nz(j[f]),0);
+    const brutto=s('brutto'); lst+=s('lst'); soliV+=s('soli'); kistV+=s('kist'); rvAN+=s('rvAN'); rvAG+=s('rvAG'); kv+=s('kv'); pv+=s('pv'); alv+=s('alv');
+    const x={brutto}; 
+    x.weg=Math.max(0,q.wege.reduce((a,w)=>a+wegRechnen(w,Y),0)-s('fahrt'));
+    x.home=Math.min(1260,nz(q.homeoffice)*6);
+    x.verpf=nz(q.v8)*14+nz(q.v24)*28; x.km=nz(q.dienstkm)*.30;
+    x.kat={}; Object.keys(KAT).filter(k=>KAT[k][1]==='wk').forEach(k=>x.kat[k]=sumK(k,i));
+    const gew=P.gewExtra?x.kat.gewerkschaft:0;
+    x.wkEinzeln=x.weg+x.home+x.verpf+x.km+Object.values(x.kat).reduce((a,b)=>a+b,0)-gew;
+    x.wkGesamt=x.wkEinzeln+gew;
+    x.pausch=x.wkEinzeln<=WK_PAUSCH;
+    x.wk=(x.pausch?Math.min(WK_PAUSCH,Math.max(0,brutto)):x.wkEinzeln)+gew;
+    if (!brutto && !x.wkGesamt) x.wk=0;
+    x.fehlt=Math.max(0,WK_PAUSCH-x.wkEinzeln);
+    x.ein=brutto-x.wk; x.renteEin=nz(q.rente)>0?Math.max(0,nz(q.rente)-102):0;
+    R.p.push(x); R.arbeit+=x.ein; nebenein+=x.renteEin;
+  });
+  // --- Vermietung
+  R.v=J.objekte.map(o=>{ const e=nz(o.miete)+nz(o.umlagen)+nz(o.sonstE), afa=afaVon(o);
+    const k=afa+nz(o.zinsen)+nz(o.geldbesch)+nz(o.erhalt)+nz(o.erhaltVert)+nz(o.nk)+nz(o.verw)+nz(o.sonstK);
+    const a=o.anteil===''||o.anteil==null?1:nz(o.anteil); return {e,afa,k,u:e-k,ein:(e-k)*a}; });
+  R.miete=R.v.reduce((a,x)=>a+x.ein,0);
+  // --- Selbständig
+  R.s=J.selbst.map(s=>{ const g=nz(s.ein)-nz(s.aus); 
+    if (s.art==='uebung'||s.art==='ehren'){ const f=P[s.art]; return nz(s.ein)<=f?0:nz(s.ein)-Math.max(f,nz(s.aus)); } return g; });
+  R.selbst=R.s.reduce((a,b)=>a+b,0);
+  R.rente=R.p.reduce((a,x)=>a+x.renteEin,0);
+  R.sonst=nz(J.sonstige);
+  nebenein+=R.miete+R.selbst+R.sonst; R.neben=nebenein;
+  const hatLohn=R.p.some(x=>x.brutto>0);
+  // Härteausgleich § 46 Abs. 3 EStG, § 70 EStDV
+  R.haerte=hatLohn&&nebenein>0&&nebenein<820?(nebenein<=410?nebenein:820-nebenein):0;
+  R.summe=R.arbeit+nebenein;
+  const kinder=J.kinder, nk=kinder.length;
+  R.allein=!zus&&J.alleinerziehend&&nk?4260+240*(nk-1):0;
+  R.gde=R.summe-R.allein;
+  // --- Vorsorge
+  const ruerup=sumK('ruerup'), avGes=rvAN+rvAG+ruerup;
+  R.av=Math.max(0,Math.min(avGes,P.av*n)-rvAG);
+  const basis=kv*.96+pv+sumK('kvbasis'), rest=kv*.04+alv+sumG('vs');
+  const hb=pers.reduce((a,i)=>a+(R.p[i].brutto>0||!nz(J.selbst.length)?1900:2800),0);
+  R.kv=Math.max(basis,Math.min(basis+rest,hb)); R.kvBasis=basis; R.vsRest=rest; R.vsWirkt=R.kv>basis+.5; R.kvSelbst=sumK('kvbasis');
+  // --- Sonderausgaben
+  const partei=sumK('partei'), pG=P.partei*n; R.parteiErm=Math.min(partei,pG)*.5; const parteiSA=Math.min(Math.max(0,partei-pG),pG);
+  R.kist=kistV+sumK('kirche');
+  R.spenden=Math.min(sumK('spende'),Math.max(0,R.gde)*.2);
+  R.ausb=pers.reduce((a,i)=>a+Math.min(6000,sumK('studium',i)),0);
+  R.kb=nk?Math.min(sumK('kinderbetreuung')*P.kbQ,P.kbMax*nk):0;
+  R.sg=nk?Math.min(sumK('schulgeld')*.3,5000*nk):0;
+  const saE=Math.max(0,R.kist)+R.spenden+parteiSA+R.ausb+R.kb+R.sg; R.saPausch=saE<36*n; R.sa=R.saPausch?36*n:saE; R.parteiSA=parteiSA;
+  // --- Außergewöhnliche Belastungen
+  const g=Math.max(0,R.gde), st=nk===0?(zus?[.04,.05,.06]:[.05,.06,.07]):nk<=2?[.02,.03,.04]:[.01,.01,.02];
+  R.zumutbar=Math.min(g,15340)*st[0]+Math.max(0,Math.min(g,51130)-15340)*st[1]+Math.max(0,g-51130)*st[2];
+  R.krank=sumK('krankheit'); R.agb=Math.max(0,R.krank-R.zumutbar);
+  R.pb=pers.reduce((a,i)=>a+(GDB[J.p[i].gdb]||0),0)+(PFLEGE[J.pflege]||0);
+  R.zve0=R.gde-R.av-R.kv-R.sa-R.agb-R.pb-R.haerte;
+  // --- Kinder: Freibetrag oder Kindergeld
+  const le=pers.reduce((a,i)=>a+nz(J.p[i].lohnersatz),0); R.le=le;
+  let kf=0,kgeld=0; kinder.forEach(k=>{ const m=Math.min(12,nz(k.monate))/12, a=zus||k.voll?1:.5; kf+=P.kfb*m*a; kgeld+=P.kg*nz(k.monate)*a; });
+  const T=(z)=>tarifP(z,le,Y,n);
+  const estOhne=T(R.zve0), estMit=T(R.zve0-kf); R.kfb=kf; R.kgeld=kgeld;
+  R.kfbBesser=nk>0&&estOhne-estMit>kgeld;
+  R.zve=Math.max(0,Math.floor(R.kfbBesser?R.zve0-kf:R.zve0));
+  // --- Ermäßigungen
+  R.hw=Math.min(1200,Math.max(0,sumK('handwerker'))*.2); R.dl=Math.min(4000,Math.max(0,sumK('dienst'))*.2); R.mj=Math.min(510,Math.max(0,sumK('minijob'))*.2);
+  const abschluss=(zve0)=>{ // Steuer für ein zvE inkl. Soli, Kirche
+    const t0=T(zve0), t1=T(zve0-kf), best=nk>0&&t0-t1>kgeld, tarifl=best?t1:t0;
+    const erm=Math.min(tarifl,R.parteiErm+R.hw+R.dl+R.mj);
+    const est=Math.max(0,tarifl-erm)+(best?kgeld:0);
+    const bm=Math.max(0,t1-Math.min(t1,R.parteiErm+R.hw+R.dl+R.mj)); // Bemessung Soli/Kirche immer mit Kinderfreibetrag
+    const so=soliVon(bm,Y,n);
+    let rate; if (!zus) rate=nz(J.p[0].kirche); else { const e=pers.map(i=>Math.max(0,R.p[i].ein)), su=e[0]+e[1]; rate=su?(nz(J.p[0].kirche)*e[0]+nz(J.p[1].kirche)*e[1])/su:(nz(J.p[0].kirche)+nz(J.p[1].kirche))/2; }
+    return {tarifl,erm,est,soli:so,kist:Math.floor(bm*rate*100)/100,rate};
+  };
+  let A=abschluss(R.zve0);
+  // --- Kapital
+  const K=J.kapital; R.kap={aktiv:!!K.abgeben}; let kapG=0,kapV=0;
+  if (K.abgeben){
+    const e=Math.max(0,nz(K.ertraege)-SPARER*n);
+    const r=nz(J.p[0].kirche); const kest=e/(4+r), ks=Math.max(0,kest)*.055, kk=kest*r; const flat=kest+ks+kk;
+    kapV=nz(K.kest)+nz(K.soli)+nz(K.kist);
+    const B=abschluss(R.zve0+e), dazu=(B.est+B.soli+B.kist)-(A.est+A.soli+A.kist);
+    R.kap={aktiv:true,e,flat,dazu,guenstig:dazu<flat,vor:kapV};
+    if (dazu<flat){ A=B; R.zve=Math.max(0,Math.floor(R.zve+e)); } else kapG=flat;
+  }
+  Object.assign(R,A); R.kapSteuer=kapG;
+  R.last=A.est+A.soli+A.kist+kapG;
+  R.lohnVor=lst+soliV+kistV; R.lst=lst; R.soliV=soliV; R.kistV=kistV; R.vz=nz(J.vz);
+  R.vor=R.lohnVor+R.vz+kapV; R.erg=R.vor-R.last;
+  R.rv={rvAN,rvAG,kv,pv,alv,ruerup};
+  const zb=R.zve; R.grenz=zb>0?(T(zb+1000)-T(zb))/1000:0; R.schnitt=zb>0?R.tarifl/zb:0;
+  R.leer=!R.p.some(x=>x.brutto)&&!R.neben&&!K.abgeben;
+  // --- Abgabepflicht
+  const g2=[];
+  if (hatLohn){
+    if (nebenein>410) g2.push('Nebeneinkünfte über 410 €'); if (le>410) g2.push('Lohnersatz über 410 €');
+    pers.forEach(i=>{ const j=J.p[i].jobs; if (j.some(x=>String(x.klasse)==='6')) g2.push('Steuerklasse VI'); if (zus&&j.some(x=>['3','5','4F'].includes(String(x.klasse)))) g2.push('Steuerklassen III/V oder IV mit Faktor'); });
+    if (J.freibetrag) g2.push('Freibetrag beim Lohnsteuerabzug');
+  } else if (R.gde>P.gfb*n) g2.push('Einkünfte über dem Grundfreibetrag');
+  if (J.selbst.some(s=>(s.art==='gewerbe'||s.art==='frei')&&(nz(s.ein)||nz(s.aus)))) g2.push('Selbständige Tätigkeit');
+  if (J.aufforderung) g2.push('Aufforderung vom Finanzamt');
+  R.pflicht=[...new Set(g2)];
+  return R;
+}
+
+/* Zeichenbreiten für das PDF (Helvetica) */
+const PW = {r:[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584, 350, 556, 350, 222, 556, 333, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 222, 222, 333, 333, 350, 556, 1000, 333, 1000, 500, 333, 944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 260, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 556, 537, 278, 333, 333, 365, 556, 834, 834, 834, 611, 667, 667, 667, 667, 667, 667, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 500, 556, 556, 556, 556, 278, 278, 278, 278, 556, 556, 556, 556, 556, 556, 556, 584, 611, 556, 556, 556, 556, 500, 556, 500], b:[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584, 350, 556, 350, 278, 556, 500, 1000, 556, 556, 333, 1000, 667, 333, 1000, 350, 611, 350, 350, 278, 278, 500, 500, 350, 556, 1000, 333, 1000, 556, 333, 944, 350, 500, 667, 278, 333, 556, 556, 556, 556, 280, 556, 333, 737, 370, 556, 584, 333, 737, 333, 400, 584, 333, 333, 333, 611, 556, 278, 333, 333, 365, 556, 834, 834, 834, 611, 722, 722, 722, 722, 722, 722, 1000, 722, 667, 667, 667, 667, 278, 278, 278, 278, 722, 722, 778, 778, 778, 778, 778, 584, 778, 722, 722, 722, 722, 667, 667, 611, 556, 556, 556, 556, 556, 556, 889, 556, 556, 556, 556, 556, 278, 278, 278, 278, 611, 611, 611, 611, 611, 611, 611, 584, 611, 611, 611, 611, 611, 556, 611, 556]};
+const WIN = {0x20AC:0x80,0x201A:0x82,0x201E:0x84,0x2026:0x85,0x2018:0x91,0x2019:0x92,0x201C:0x93,0x201D:0x94,0x2022:0x95,0x2013:0x96,0x2014:0x97,0x202F:0x20,0x2009:0x20,0x2011:0x2D,0x00A0:0x20};
+
+/* ================= Hilfsfunktionen ================= */
+const $ = s => document.querySelector(s);
+const sy = () => $('#view').scrollTop, sto = y => { $('#view').scrollTop = y; };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2,'0')).join('');
+function parseNum(s){ s=String(s??'').trim().replace(/[\s€%]/g,''); if(!s) return 0; if (s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,''); const n=parseFloat(s); return isFinite(n)?n:0; }
+const fmtIn = n => String(Math.round(n*1e6)/1e6).replace('.',',');
+const mkNf=o=>new Intl.NumberFormat('de-DE',o);
+const nfE=mkNf({style:'currency',currency:'EUR'}), nfE0=mkNf({style:'currency',currency:'EUR',maximumFractionDigits:0}), nfP=mkNf({style:'percent',maximumFractionDigits:1}), nfN=mkNf({maximumFractionDigits:2});
+const eur=v=>nfE.format(Math.abs(v)<.005?0:v), eur0=v=>nfE0.format(Math.abs(v)<.5?0:v);
+const getP=(o,p)=>p.split('.').reduce((a,k)=>a==null?a:a[k],o);
+function setP(o,p,v){ const ks=p.split('.'), l=ks.pop(); ks.reduce((a,k)=>a[k],o)[l]=v; }
+const todayISO=()=>{ const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+const isISO=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s||''));
+const fmtDate=s=>{ if(!isISO(s)) return ''; const [y,m,d]=s.split('-'); return `${d}.${m}.${y}`; };
+const days=(a,b)=>{ const p=s=>{const [y,m,d]=s.split('-').map(Number); return Date.UTC(y,m-1,d);}; return Math.round((p(b)-p(a))/864e5); };
+
+/* ================= Verschlüsselung (AES-GCM 256, PBKDF2-SHA256) ================= */
+const te=new TextEncoder(), td=new TextDecoder();
+function b64(buf){ const u=new Uint8Array(buf); let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
+const ub64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+/* ================= Datenmodell ================= */
+const AKTJAHR=Math.min(2027,Math.max(2023,new Date().getFullYear()));
+const job=o=>Object.assign({id:uid(),name:'',klasse:'1',brutto:0,lst:0,soli:0,kist:0,rvAG:0,rvAN:0,kv:0,pv:0,alv:0,fahrt:0},o);
+const weg=o=>Object.assign({id:uid(),ziel:'',km:0,tage:0,mittel:'auto',oepnv:0},o);
+const objekt=o=>Object.assign({id:uid(),vm:'',name:'',ort:'',anteil:1,miete:0,umlagen:0,sonstE:0,gebaeude:0,afaSatz:.02,afaMonate:12,afaManuell:'',zinsen:0,geldbesch:0,erhalt:0,erhaltVert:0,nk:0,verw:0,sonstK:0},o);
+const selbst=o=>Object.assign({id:uid(),name:'',art:'frei',ein:0,aus:0},o);
+const kind=o=>Object.assign({id:uid(),name:'',geb:'',idnr:'',monate:12,voll:false},o);
+const beleg=o=>Object.assign({id:uid(),kat:'arbeitsmittel',datum:todayISO(),betrag:0,text:'',firma:'',anteil:1,nd:1,person:0,da:true},o);
+const person=o=>{ const p=Object.assign({jobs:[],wege:[],homeoffice:0,dienstkm:0,v8:0,v24:0,kirche:0,gdb:'',rente:0,lohnersatz:0},o); p.jobs=p.jobs.map(job); p.wege=p.wege.map(weg); return p; };
+const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{}},o);
+  j.p=[person(j.p[0]),person(j.p[1])]; j.objekte=j.objekte.map(objekt); j.selbst=j.selbst.map(selbst); j.kinder=j.kinder.map(kind); j.kapital=Object.assign({abgeben:false,ertraege:0,kest:0,soli:0,kist:0},j.kapital); return j; };
+const stammP=o=>Object.assign({name:'',geb:'',idnr:'',beruf:''},o);
+function normalize(d){ d=(d&&typeof d==='object')?d:{}; const S={v:1,settings:Object.assign({schaetzung:true,lastBackup:0},d.settings),jahr:JAHRE[d.jahr]?d.jahr:AKTJAHR,
+  stamm:Object.assign({strasse:'',ort:'',finanzamt:'',stnr:'',stb:'',stbMail:''},d.stamm),jahre:{},belege:(Array.isArray(d.belege)?d.belege:[]).map(beleg)};
+  S.stamm.p=[stammP((S.stamm.p||[])[0]),stammP((S.stamm.p||[])[1])];
+  Object.keys(JAHRE).forEach(y=>{ S.jahre[y]=jahrNeu((d.jahre||{})[y]||{}); }); return S; }
+function beispiel(){ const Y=S?S.jahr:AKTJAHR, d=(m,t)=>`${Y}-${m}-${t}`;
+  return normalize({jahr:Y,settings:{schaetzung:true},stamm:{strasse:'Musterstraße 1',ort:'12345 Musterstadt',finanzamt:'Musterstadt',stnr:'',p:[{name:'Max Mustermann',geb:'1998-05-12',beruf:'Ingenieur'}]},
+  jahre:{[Y]:{p:[{kirche:.08,homeoffice:60,v8:4,jobs:[{name:'Muster GmbH',brutto:48000,lst:6939,kist:555.12,rvAN:4464,rvAG:4464,kv:4104,pv:1152,alv:624}],wege:[{ziel:'Muster GmbH',km:28,tage:150,mittel:'auto'}]}],
+    objekte:[{name:'Beispielwohnung',ort:'Musterstadt',miete:7800,umlagen:1920,gebaeude:140000,zinsen:3100,erhalt:640,nk:2150,verw:310}]}},
+  belege:[{kat:'arbeitsmittel',datum:d('03','14'),betrag:899,text:'Laptop',firma:'Elektromarkt',anteil:.7},{kat:'haftpflicht',datum:d('01','05'),betrag:312,text:'Privat- und Kfz-Haftpflicht'},{kat:'handwerker',datum:d('06','20'),betrag:420,text:'Therme gewartet (Arbeitslohn)',firma:'Heizung Muster'},{kat:'spende',datum:d('11','30'),betrag:120,text:'Spende Tierschutz',da:false},{kat:'gewerkschaft',datum:d('01','31'),betrag:240,text:'Jahresbeitrag'}]}); }
+
+let KEY=null,S=null,ECHT=null; // ECHT: eigene Daten, solange das Beispiel angesehen wird
+let saveTimer=null,saving=Promise.resolve();
+const num=nz;
+const J=()=>S.jahre[S.jahr], jp=()=>`jahre.${S.jahr}`;
+
+/* ================= Rendering ================= */
+let F={},R=null;
+function compute(){
+  R=rechne(S,S.jahr); F={}; const put=(k,v)=>{ F[k]={t:eur(v),neg:v<-.004}; };
+  ['arbeit','miete','selbst','rente','summe','gde','av','kv','sa','agb','pb','zve','tarifl','erm','est','soli','kist','last','vor','kfb','hw','dl','mj','zumutbar','lohnVor','vz','kapSteuer'].forEach(k=>put(k,R[k]));
+  F.erg={t:eur(Math.abs(R.erg)),neg:R.erg<0}; F.grenz={t:nfP.format(R.grenz)}; F.schnitt={t:nfP.format(R.schnitt)};
+  F.ergL={t:R.leer?'Noch keine Einnahmen eingetragen':R.erg>=0?'Voraussichtliche Erstattung':'Voraussichtliche Nachzahlung'}; if (R.leer) F.erg={t:'–'};
+  R.p.forEach((x,i)=>{ ['weg','home','verpf','km','wkEinzeln','wk','wkGesamt','fehlt','ein','brutto'].forEach(k=>put(`p${i}${k}`,x[k])); });
+  R.v.forEach((x,i)=>{ ['e','k','u','afa','ein'].forEach(k=>put(`v${i}${k}`,x[k])); }); R.s.forEach((x,i)=>put(`s${i}`,x));
+  J().p.forEach((p,i)=>p.wege.forEach((w,k)=>put(`w${i}_${k}`,wegRechnen(w,S.jahr))));
+}
+const o=k=>{ const f=F[k]||{t:'–'}; return `<span data-k="${k}" class="${f.neg?'neg':''}">${esc(f.t)}</span>`; };
+const pid=p=>'i-'+p.replace(/\./g,'-');
+function inp(path,type='num',opt={}){
+  const v=getP(S,path); let val=v??'';
+  if (type==='num') val=nz(v)===0?'':fmtIn(nz(v)); else if (type==='pct') val=fmtIn(nz(v)*100); else if (type==='numo') val=(v===''||v==null)?'':fmtIn(nz(v));
+  const unit=opt.unit??(type==='pct'?'%':type==='text'||type==='date'?'':'€'), n=['num','numo','pct'].includes(type);
+  return `<span class="fld${unit?'':' nounit'}${unit.length>1?' wu':''}${opt.wide?' wide':''}"><input id="${pid(path)}" class="in${n?'':type==='date'?' date':' text'}" type="${type==='date'?'date':'text'}" data-p="${path}" data-t="${type}" value="${esc(val)}" ${n?'inputmode="decimal"':''} placeholder="${esc(opt.ph??(n&&type!=='numo'?'0':''))}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(opt.label||'')}">${unit?`<span class="u">${unit}</span>`:''}</span>`;
+}
+const strip=s=>s.replace(/<[^>]*>/g,' ').replace(/&shy;/g,'');
+const fRow=(l,p,t='num',opt={})=>`<div class="row"><label class="l" for="${pid(p)}">${l}${opt.sub?`<small>${opt.sub}</small>`:''}</label>${inp(p,t,Object.assign({label:strip(l)},opt))}</div>`;
+const sel=(p,opts,t='sel')=>{ const v=String(getP(S,p)); return `<select id="${pid(p)}" class="in" data-p="${p}" data-t="${t}">${opts.map(([k,l])=>`<option value="${k}" ${String(k)===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`; };
+const sRow=(l,p,opts,t,sub)=>`<div class="row"><label class="l" for="${pid(p)}">${l}${sub?`<small>${sub}</small>`:''}</label>${sel(p,opts,t)}</div>`;
+const cRow=(l,p,sub)=>`<div class="row"><label class="l" for="${pid(p)}">${l}${sub?`<small>${sub}</small>`:''}</label><input id="${pid(p)}" class="sw" type="checkbox" role="switch" data-p="${p}" data-t="chk" ${getP(S,p)?'checked':''}></div>`;
+const oRow=(l,k,sub,c='')=>`<div class="row ${c}"><span class="l">${l}${sub?`<small>${sub}</small>`:''}</span><span class="r nw">${o(k)}</span></div>`;
+const plus='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+const add=(p,kind,l)=>`<button class="add" type="button" data-act="add" data-p="${p}" data-kind="${kind}">${plus}${l}</button>`;
+const chev='<svg class="chev" width="8" height="14" viewBox="0 0 8 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m1 1 6 6-6 6"/></svg>';
+const go=(sub,l,small,k,txt)=>`<button class="row go go-btn" type="button" data-sub="${sub}"><span class="l">${l}<small>${small}</small></span><span class="r nw">${k?o(k):txt||''}</span>${chev}</button>`;
+const conf=(key,p,i,l)=>{ const on=UI.confirm===key; return `<button class="btn small ${on?'danger':''}" style="${on?'':'background:none;color:var(--muted)'}" type="button" data-act="${on?'del':'arm'}" data-key="${key}" data-p="${p}" data-i="${i}">${on?'Wirklich löschen?':l}</button>`; };
+const kopf=t=>`<div class="title-row"><h1 class="title">${t}</h1><div class="yr"><label class="cap" for="i-jahr">Steuerjahr</label>${sel('jahr',Object.keys(JAHRE).reverse().map(y=>[y,y]),'seln')}</div></div>`;
+const persName=i=>S.stamm.p[i].name||(i?'Partner/in':'Ich');
+const persSeg=()=>J().veranlagung!=='zusammen'?'':`<div class="seg full" role="group" aria-label="Person" style="margin-bottom:12px">${[0,1].map(i=>`<button type="button" data-act="pers" data-v="${i}" aria-pressed="${UI.pers===i}">${esc(persName(i))}</button>`).join('')}</div>`;
+
+const UI={tab:'uebersicht',sub:null,pers:0,confirm:null,open:new Set(),weg:'berater',bf:null,bMsg:'',bBad:false,filter:'',msg:'',bad:false,was:500,wasArt:'wk',vmMsg:'',vmBad:false,notice:'',newCode:null,fid:null,fidErr:''};
+const TABS=[
+ ['uebersicht','Übersicht','<path d="M3 12.5 12 4l9 8.5"/><path d="M5.5 10.5V20h13v-9.5"/>'],
+ ['einnahmen','Einnahmen','<path d="M12 4v12M7 11l5 5 5-5"/><path d="M4.5 20h15"/>'],
+ ['ausgaben','Ausgaben','<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12.5h6"/>'],
+ ['verstehen','Verstehen','<path d="M9 18h6M10 21h4"/><path d="M8.5 15a6 6 0 1 1 7 0c-.6.5-.9 1.200-.9 2h-5.200c0-.8-.3-1.500-.9-2z"/>'],
+ ['abgabe','Abgabe','<path d="M21 3.500 10.500 14"/><path d="M21 3.500 14.500 20.500l-4-6.500-6.500-4z"/>']];
+function renderTabs(){ $('#tabs').innerHTML=TABS.map(([k,l,ic])=>`<button class="tab" type="button" data-tab="${k}" ${UI.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>${l}</button>`).join(''); $('#backBtn').hidden=!UI.sub; }
+function render(){ if(!S) return; if (J().veranlagung!=='zusammen') UI.pers=0; compute();
+  $('#view').innerHTML=(UI.notice?`<div class="note info" style="margin:0 0 12px"><span>${esc(UI.notice)}</span><button class="btn small" type="button" data-act="clearNotice">Okay</button></div>`:'')
+   +(ECHT?`<div class="note info" style="margin:0 0 12px"><span>Du siehst Beispielwerte. Änderungen hier werden nicht gespeichert.</span><button class="btn small primary" type="button" data-act="demoAus">Beenden</button></div>`:'')
+   +(VIEWS[UI.sub||UI.tab]||VIEWS.uebersicht)(); renderTabs(); refresh(); }
+function refresh(){ compute(); document.querySelectorAll('#view [data-k]').forEach(el=>{ const f=F[el.dataset.k]; if(!f) return; el.textContent=f.t; el.classList.toggle('neg',!!f.neg); }); document.querySelectorAll('#view [data-chart]').forEach(el=>{ const fn=CH[el.dataset.chart]; if(fn) el.innerHTML=fn(); }); }
+
+/* ================= Hinweise ================= */
+function frist(){ const P=JAHRE[S.jahr], pf=R.pflicht.length>0, d=J().berater&&pf?P.berater:pf?P.pflicht:P.frei; return {pf,d,rest:days(todayISO(),d)}; }
+function tipps(){ const a=[], K=k=>R.sumK(k), x=R.p[0], q=J().p[0]; if (R.leer) return a;
+  R.p.forEach((x,i)=>{ if (!x.brutto) return; const w=J().veranlagung==='zusammen'?persName(i)+': ':''; if (x.fehlt>0) a.push([w+`Noch ${eur0(x.fehlt)} bis zum Pauschbetrag`,`Bis ${eur0(WK_PAUSCH)} Werbungskosten zieht das Finanzamt ohnehin ab. Erst was darüber liegt, bringt zusätzlich etwas.`,'ausgaben']); });
+  if (x.brutto&&!q.wege.length) a.push(['Arbeitsweg fehlt','Die Entfernungspauschale gilt für Auto, Rad, Bahn und zu Fuß.','beruf']);
+  if (x.brutto&&!nz(q.homeoffice)) a.push(['Homeoffice-Tage fehlen','6 € je Tag, höchstens 1.260 € im Jahr.','beruf']);
+  if (!K('handwerker')&&!K('dienst')) a.push(['Nebenkostenabrechnung prüfen','Als Mieter kannst du Hausmeister, Treppenreinigung oder Winterdienst mit 20 % direkt von der Steuer abziehen.','beleg']);
+  if (!K('haftpflicht')&&R.p[0].brutto&&R.kvBasis<1900) a.push(['Haftpflicht eintragen','Dein Versicherungsrahmen von 1.900 € ist noch nicht voll. Haftpflicht, Unfall und BU zählen noch mit.','beleg']);
+  if (nz(q.kirche)&&x.brutto&&!R.kistV) a.push(['Kirchensteuer fehlt','Die gezahlte Kirchensteuer steht auf der Lohnsteuerbescheinigung (Nr. 6).','arbeit']);
+  if (R.krank&&!R.agb) a.push(['Krankheitskosten wirken noch nicht',`Erst ab ${eur0(R.zumutbar)} (deine zumutbare Belastung) senken sie die Steuer.`,'ausgaben']);
+  J().objekte.forEach(ob=>{ if (!afaVon(ob)) a.push([`Abschreibung fehlt: ${ob.name||'Objekt'}`,'Meist 2 % des Gebäudewerts pro Jahr, ohne Grundstück. Oft der größte Posten bei Vermietung.','miete']); });
+  const o=S.belege.filter(b=>jahrVon(b)===S.jahr&&!b.da).length; if (o) a.push([`${o} ${o===1?'Beleg fehlt':'Belege fehlen'} noch`,'Nicht einreichen, aber aufheben. Das Finanzamt kann nachfragen.','ausgaben']);
+  return a; }
+function unterlagen(){ const j=J(), a=[]; const u=(k,l,s)=>a.push([k,l,s]);
+  if (R.p.some(x=>x.brutto)) u('lstb','Lohnsteuerbescheinigung','Kommt vom Arbeitgeber, meist bis Ende Februar');
+  if (j.kapital.abgeben) u('kap','Steuerbescheinigung der Bank oder des Depots','Im Online-Postfach');
+  if (j.objekte.length){ u('zins','Zinsbescheinigung des Darlehens','Von der Bank'); u('vnk','Nebenkostenabrechnung der Vermietung',''); u('kauf','Kaufvertrag und Kaufnebenkosten','Nur beim ersten Mal, für die Abschreibung'); }
+  if (R.sumK('handwerker')||R.sumK('dienst')) u('hw','Rechnungen und Überweisungen der Handwerker','Barzahlung zählt nicht');
+  u('nka','Nebenkostenabrechnung der eigenen Mietwohnung','Mit Bescheinigung nach § 35a EStG'); u('vers','Jahresbeiträge der Versicherungen',''); u('besch','Steuerbescheid vom Vorjahr','Falls vorhanden');
+  if (R.le) u('le','Bescheinigung über Lohnersatz','Zum Beispiel Elterngeld oder Arbeitslosengeld');
+  if (R.sumK('studium')||R.sumK('fortbildung')) u('stud','Studien- oder Kursbescheinigung','');
+  return a; }
+
+/* ================= Diagramme ================= */
+const CH={
+  frist(){ const f=frist(); const w=f.pf?`Abgabe ist Pflicht: ${R.pflicht.join(', ')}.`:R.leer?'Ob du abgeben musst, siehst du nach dem Eintragen deiner Einnahmen.':'Nach deinen Angaben ist die Abgabe freiwillig.';
+    if (R.leer) return `<div class="note info"><span>${w}</span></div>`;
+    return `<div class="note ${f.rest<0?'bad':f.pf&&f.rest<60?'warn':'info'}"><span>${esc(w)} ${f.rest<0?'Die Frist ist am <b>'+fmtDate(f.d)+'</b> abgelaufen. '+(!J().berater&&todayISO()<=JAHRE[S.jahr].berater?'Mit Steuerberater hast du bis <b>'+fmtDate(JAHRE[S.jahr].berater)+'</b> Zeit (unter Persönliche Angaben einstellen).':'Gib möglichst schnell ab.'):'Frist: <b>'+fmtDate(f.d)+'</b>'+(f.rest<90?` (noch ${f.rest} ${f.rest===1?'Tag':'Tage'})`:'')+'.'}</span></div>`; },
+  tipps(){ const t=tipps(); return t.length?`<div class="sec">Das kannst du noch prüfen</div><div class="card">${t.map(x=>`<button class="row go go-btn" type="button" data-sub="${x[2]}"><span class="l">${esc(x[0])}<small>${esc(x[1])}</small></span>${chev}</button>`).join('')}</div>`:''; },
+  wohin(){ if (R.leer||R.last<=0) return ''; const g=[['Einkommensteuer',R.est,'--c1'],['Kirchensteuer',R.kist,'--c2'],['Soli',R.soli,'--c3'],['Kapital',R.kapSteuer,'--c4']].filter(x=>x[1]>0), t=g.reduce((a,x)=>a+x[1],0);
+    return `<div class="bar" role="img" aria-label="Zusammensetzung der Steuer">${g.map(x=>`<span style="width:${x[1]/t*100}%;background:var(${x[2]})"></span>`).join('')}</div><div class="legend" style="margin-top:10px">${g.map(x=>`<span><i class="dot" style="background:var(${x[2]})"></i>${x[0]} <b>${eur0(x[1])}</b></span>`).join('')}</div>`; },
+  weg(){ const m=Math.max(1,R.summe), b=v=>`<div class="track"><span style="width:${Math.max(0,Math.min(100,v/m*100)).toFixed(1)}%"></span></div>`;
+    const st=(l,v,p,t,c='')=>`<div class="step ${c}"><b>${l}</b><span class="num">${v}</span>${t==null?'':b(t)}<p>${p}</p></div>`;
+    const wk=R.p.reduce((a,x)=>a+x.wk,0), brutto=R.p.reduce((a,x)=>a+x.brutto,0);
+    return st('1. Einkünfte',eur0(R.summe),`${brutto?`Bruttolohn ${eur0(brutto)} minus Werbungskosten ${eur0(wk)}`:'Einnahmen minus Kosten'}${R.neben?`, dazu ${eur0(R.neben)} aus anderen Quellen`:''}. Kosten, die mit deinen Einnahmen zu tun haben, gehen hier zuerst ab.`,R.summe)
+    +st('2. Versicherungen und Vorsorge','− '+eur0(R.av+R.kv),`Rentenbeiträge ${eur0(R.av)}, Kranken- und Pflegeversicherung und Ähnliches ${eur0(R.kv)}.`)
+    +st('3. Privates','− '+eur0(R.sa+R.agb+R.pb+R.allein+R.haerte),`Kirchensteuer, Spenden, Ausbildung (Sonderausgaben ${eur0(R.sa)})${R.agb?', Krankheitskosten '+eur0(R.agb):''}${R.pb?', Pauschbeträge '+eur0(R.pb):''}.${R.haerte?' Dazu ein Härteausgleich, weil deine Nebeneinkünfte klein sind.':''}`)
+    +st('4. Zu versteuerndes Einkommen',eur0(R.zve),`Nur dieser Betrag wird besteuert. ${eur0(JAHRE[S.jahr].gfb*R.n)} davon bleiben als Grundfreibetrag steuerfrei.${R.kfbBesser?' Der Kinderfreibetrag ist abgezogen, weil er mehr bringt als das Kindergeld.':''}`,R.zve)
+    +st('5. Steuer nach Tarif',eur0(R.tarifl),`Im Schnitt ${nfP.format(R.schnitt)}. Dein nächster verdienter Euro wird mit etwa ${nfP.format(R.grenz)} besteuert.${R.le?' Lohnersatz erhöht den Steuersatz (Progressionsvorbehalt).':''}`)
+    +(R.erm?st('6. Direkt von der Steuer ab','− '+eur0(R.erm),'Handwerker, Dienstleistungen, Minijob im Haushalt und Parteispenden. Diese Beträge senken nicht das Einkommen, sondern die Steuer selbst.'):'')
+    +st('Deine Steuer',eur0(R.last),`Einkommensteuer ${eur0(R.est)}, Soli ${eur0(R.soli)}, Kirchensteuer ${eur0(R.kist)}${R.kapSteuer?', auf Kapitalerträge '+eur0(R.kapSteuer):''}.`)
+    +st('Schon gezahlt',eur0(R.vor),'Lohnsteuer, Vorauszahlungen und Steuer der Bank.')
+    +st(R.erg>=0?'Erstattung':'Nachzahlung',eur0(Math.abs(R.erg)),R.erg>=0?'Du hast mehr gezahlt als nötig. Die Differenz bekommst du zurück.':'Du hast weniger gezahlt als nötig. Leg den Betrag zurück.',null,'res'); },
+  kurve(){ const Y=S.jahr,n=R.n,W=340,H=180,l=34,r=8,t=10,b=24,X=v=>l+v/100000*(W-l-r),Yy=v=>t+(1-v/.5)*(H-t-b); const pts=f=>{ let s=''; for(let x=0;x<=100000;x+=1000) s+=`${x?'L':'M'}${X(x).toFixed(1)} ${Yy(f(x)).toFixed(1)}`; return s; };
+    const gr=x=>(tarif(x+1000,Y)-tarif(x,Y))/1000, ds=x=>x?tarif(x,Y)/x:0, me=Math.min(100000,R.zve/n);
+    return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Grenzsteuersatz und Durchschnittssteuersatz nach Einkommen">${[0,.1,.2,.3,.4,.5].map(v=>`<line x1="${l}" x2="${W-r}" y1="${Yy(v)}" y2="${Yy(v)}" stroke="var(--line)"/><text x="${l-5}" y="${Yy(v)+4}" text-anchor="end">${v*100} %</text>`).join('')}${[0,25,50,75,100].map(v=>`<text x="${X(v*1000)}" y="${H-6}" text-anchor="${v===100?'end':'middle'}">${v} T€</text>`).join('')}
+    <path d="${pts(gr)}" fill="none" stroke="var(--c1)" stroke-width="2.4"/><path d="${pts(ds)}" fill="none" stroke="var(--c2)" stroke-width="2.4"/>${me>0?`<line x1="${X(me)}" x2="${X(me)}" y1="${t}" y2="${H-b}" stroke="var(--fg)" stroke-dasharray="3 3"/><circle cx="${X(me)}" cy="${Yy(gr(me))}" r="4.500" fill="var(--c1)"/><circle cx="${X(me)}" cy="${Yy(ds(me))}" r="4.500" fill="var(--c2)"/>`:''}</svg>
+    <div class="legend" style="margin-top:8px"><span><i class="dot" style="background:var(--c1)"></i>auf den nächsten Euro${me>0?` <b>${nfP.format(gr(me))}</b>`:''}</span><span><i class="dot" style="background:var(--c2)"></i>im Durchschnitt${me>0?` <b>${nfP.format(ds(me))}</b>`:''}</span></div>`; },
+  was(){ if (R.leer) return '<p class="muted" style="margin:0">Trage zuerst dein Einkommen ein oder sieh dir das Beispiel an.</p>';
+    const kat={wk:'fortbildung',sa:'spende',vs:'haftpflicht',hw:'handwerker',krank:'krankheit'}[UI.wasArt], T=JSON.parse(JSON.stringify(S)); T.belege.push(beleg({kat,betrag:nz(UI.was),datum:`${S.jahr}-06-15`})); const d=rechne(T,S.jahr).erg-R.erg;
+    const w={wk:R.p[0].fehlt>0&&R.p[0].brutto?`Die ersten ${eur0(R.p[0].fehlt)} füllen nur deinen Pauschbetrag auf und bringen nichts.`:'Du liegst schon über dem Pauschbetrag, jeder weitere Euro zählt.',sa:'Spenden senken das zu versteuernde Einkommen.',vs:R.vsWirkt||R.kvBasis<1900?'Zählt nur, solange Kranken- und Pflegeversicherung den Rahmen von 1.900 € nicht füllen.':'Deine Kranken- und Pflegebeiträge füllen den Rahmen schon. Deshalb bringt eine weitere Versicherung nichts.',hw:'20 % der Arbeitskosten gehen direkt von der Steuer ab.',krank:`Wirkt erst oberhalb deiner zumutbaren Belastung von ${eur0(R.zumutbar)}.`}[UI.wasArt];
+    return `<div><div class="lbl">Du sparst etwa</div><div class="kpi">${eur0(d)}</div><div class="subl">Von ${eur0(nz(UI.was))} zahlst du am Ende ${eur0(nz(UI.was)-d)} selbst. ${w}</div></div>`; },
+};
+/* ================= Wissen ================= */
+const WISSEN=()=>{ const P=JAHRE[S.jahr],Y=S.jahr; return [
+ ['Muss ich überhaupt abgeben?',`<p>Als Angestellter mit nur einem Job und Steuerklasse I meistens <b>nicht</b>. Pflicht wird es zum Beispiel, wenn du</p><ul><li>mehr als 410 € Nebeneinkünfte hast, etwa aus Vermietung,</li><li>mehr als 410 € Elterngeld, Arbeitslosen- oder Kurzarbeitergeld bekommen hast,</li><li>mehrere Jobs gleichzeitig hattest (Steuerklasse VI),</li><li>verheiratet bist und die Klassen III/V oder IV mit Faktor nutzt,</li><li>selbständig bist oder das Finanzamt dich auffordert.</li></ul><p>Freiwillig lohnt es sich oft trotzdem. Dafür hast du vier Jahre Zeit.</p>`],
+ ['Welche Fristen gelten?',`<ul><li><b>Pflicht, ohne Berater:</b> für ${Y} bis ${fmtDate(P.pflicht)}</li><li><b>Pflicht, mit Steuerberater oder Lohnsteuerhilfe:</b> bis ${fmtDate(P.berater)}</li><li><b>Freiwillig:</b> bis ${fmtDate(P.frei)}</li></ul><p>Wer die Pflichtfrist verpasst, zahlt oft mindestens 25 € Verspätungszuschlag pro angefangenem Monat.</p>`],
+ ['Werbungskosten',`<p>Alles, was du für deinen Beruf ausgibst. Das Finanzamt zieht automatisch <b>1.230 €</b> ab (Arbeitnehmer-Pauschbetrag). Belege lohnen sich erst, wenn du darüber kommst.</p><ul><li>Arbeitsweg: ${P.pkm1===.38?'0,38 € ab dem ersten Kilometer':'0,30 € bis Kilometer 20, danach 0,38 €'}, nur die einfache Strecke</li><li>Homeoffice: 6 € pro Tag, höchstens 210 Tage</li><li>Arbeitsmittel: bis 952 € brutto sofort, darüber verteilt auf die Nutzungsdauer. Computer darfst du in einem Jahr absetzen.</li>${P.gewExtra?'<li>Gewerkschaftsbeiträge zählen seit 2026 zusätzlich zum Pauschbetrag.</li>':''}</ul>`],
+ ['Studium: erstes oder zweites?',`<p>Der Unterschied ist groß:</p><ul><li><b>Erste Ausbildung oder Bachelor direkt nach der Schule:</b> Sonderausgaben bis 6.000 € im Jahr. Sie wirken nur, wenn du im selben Jahr Steuern zahlst.</li><li><b>Zweite Ausbildung, Master, duales Studium oder Studium nach einer Lehre:</b> Werbungskosten ohne Obergrenze. Ohne Einkommen entsteht ein <b>Verlust</b>, der spätere Jahre mindert.</li></ul><p>Den Verlust gibst du mit einer Steuererklärung für das jeweilige Jahr an und kreuzt „Erklärung zur Feststellung des verbleibenden Verlustvortrags“ an.</p>`],
+ ['Sonderausgaben und Versicherungen',`<p>Private Ausgaben, die der Staat trotzdem anerkennt: Rentenbeiträge, Kranken- und Pflegeversicherung, Kirchensteuer, Spenden, Kinderbetreuung.</p><p>Haftpflicht, Unfall und Berufsunfähigkeit teilen sich mit der Krankenversicherung einen Rahmen von 1.900 € (Angestellte). Der ist oft schon durch die Krankenversicherung voll. Dann bringen sie nichts mehr.</p>`],
+ ['Handwerker und Haushaltshilfe',`<p>20 % der <b>Arbeitskosten</b> gehen direkt von der Steuer ab: Handwerker bis 1.200 €, Dienstleistungen bis 4.000 €, Minijob bis 510 € im Jahr. Material zählt nicht, Barzahlung auch nicht.</p><p>Das gilt für deine <b>eigene Wohnung</b>, auch zur Miete. Reparaturen in vermieteten Wohnungen gehören dagegen zur Vermietung.</p>`],
+ ['Vermietung',`<p>Du versteuerst nicht die Miete, sondern den <b>Überschuss</b>: Miete und Nebenkosten-Zahlungen minus Kosten.</p><ul><li><b>Abschreibung (AfA):</b> meist 2 % des Gebäudewerts, bei Baujahr vor 1925 2,5 %, bei Fertigstellung ab 2023 3 %. Das Grundstück zählt nicht.</li><li><b>Zinsen</b> ja, <b>Tilgung</b> nein.</li><li><b>Reparaturen</b> sofort oder auf 2 bis 5 Jahre verteilt.</li><li>In den ersten 3 Jahren nach dem Kauf: Kosten über 15 % des Gebäudewerts müssen abgeschrieben werden.</li></ul><p>Ein Verlust senkt deine Steuer auf den Lohn. Für jedes Objekt gibst du eine eigene Anlage V ab.</p>`],
+ ['Aktien, ETF und Zinsen',`<p>Die Bank behält 25 % plus Soli und gegebenenfalls Kirchensteuer ein. 1.000 € pro Person bleiben frei, wenn du einen <b>Freistellungsauftrag</b> gestellt hast.</p><p>Eine Anlage KAP lohnt sich, wenn der Freibetrag nicht genutzt wurde oder dein eigener Steuersatz unter 25 % liegt (Günstigerprüfung). Bei ausländischen Brokern ist sie Pflicht.</p>`],
+ ['Freiberuflich, Gewerbe, Ehrenamt',`<p>Freie Berufe (zum Beispiel Ingenieur, Trainer, Texter) nutzen die Anlage S, Gewerbe die Anlage G. Dazu kommt jeweils eine Einnahmenüberschussrechnung (EÜR).</p><p>Steuerfrei bleiben ${Y} bis ${eur0(P.uebung)} als Übungsleiter und bis ${eur0(P.ehren)} für andere Ehrenämter. Ein vom Arbeitgeber pauschal versteuerter Minijob muss nicht in die Erklärung.</p>`],
+ ['Kinder',`<p>Du bekommst entweder Kindergeld (${eur0(P.kg)} im Monat) oder den Kinderfreibetrag (${eur0(P.kfb)} für beide Eltern). Das Finanzamt rechnet beides aus und nimmt das Bessere. Du musst dafür nur die Anlage Kind ausfüllen.</p>`],
+ ['Der Steuerbescheid ist da. Und jetzt?',`<p>Vergleiche ihn mit deinen Angaben. Abweichungen stehen am Ende unter „Erläuterungen“. Wenn etwas nicht stimmt, legst du innerhalb <b>eines Monats</b> nach Bekanntgabe kostenlos Einspruch ein, am einfachsten über ELSTER.</p>`],
+]; };
+
+/* ================= Anlagen: gemeinsame Grundlage für ELSTER-Hilfe, PDF, Text und CSV ================= */
+function anlagen(){
+  const A=[], j=J(), st=S.stamm; const zus=j.veranlagung==='zusammen';
+  const mk=(id,t,rows,hint)=>{ rows=rows.filter(r=>r&&r[2]!=null&&r[2]!==''&&r[2]!==0); if (rows.length) A.push({id,t,rows,hint}); };
+  const K=(k,i)=>R.sumK(k,i), T=v=>v?String(v):'';
+  const pd=i=>[['','Name'+(zus?i?' (Person B)':' (Person A)':''),st.p[i].name],['','Geburtsdatum',fmtDate(st.p[i].geb)],['','Steuer-ID',st.p[i].idnr],['','Beruf',st.p[i].beruf],['','Kirchensteuer',nz(j.p[i].kirche)?nfP.format(j.p[i].kirche):'keine'],['','Grad der Behinderung',j.p[i].gdb==='H'?'hilflos / blind':T(j.p[i].gdb)]];
+  mk('haupt','Hauptvordruck ESt 1 A',[...pd(0),...(zus?pd(1):[]),['','Adresse',[st.strasse,st.ort].filter(Boolean).join(', ')],['','Finanzamt',st.finanzamt],['','Steuernummer',st.stnr],['','Veranlagung',zus?'Zusammenveranlagung':'Einzelveranlagung'],['','Lohnersatzleistungen (z. B. Elterngeld)',R.le],['','Einkommensteuer-Vorauszahlungen (nur Info)',R.vz]],'Bankverbindung direkt in ELSTER eintragen.');
+  R.p.forEach((x,i)=>{ const q=j.p[i]; const s=f=>q.jobs.reduce((a,b)=>a+nz(b[f]),0); if (!x.brutto&&!x.wkGesamt) return;
+    const rest=['bewerbung','umzug','telefon','wksonst'];
+    mk('n'+i,'Anlage N'+(zus?' – '+persName(i):''),[
+     ['5','Bruttoarbeitslohn',s('brutto')],['6','Lohnsteuer',s('lst')],['7','Solidaritätszuschlag',s('soli')],['8','Kirchensteuer',s('kist')],
+     ...q.wege.flatMap((w,k)=>[[k<3?`${27+8*k}–${34+8*k}`:'',`Arbeitsweg${w.ziel?' '+w.ziel:''}: ${nfN.format(Math.floor(nz(w.km)))} km einfach, ${nfN.format(nz(w.tage))} Tage (${{auto:'Auto',bahn:'Bus/Bahn',rad:'Rad/zu Fuß'}[w.mittel]||''})`,wegRechnen(w,S.jahr)]]),
+     ['51','Fahrtkostenzuschuss vom Arbeitgeber (steuerfrei oder pauschal versteuert)',s('fahrt')],
+     ['53','Gewerkschaft und Berufsverbände',K('gewerkschaft',i)+K('verband',i)],['54–56','Arbeitsmittel',K('arbeitsmittel',i)],
+     ['58–59',`Homeoffice: ${nfN.format(nz(q.homeoffice))} Tage (Tage eintragen, nicht Euro)`,x.home],['60','Fortbildungskosten',K('fortbildung',i)],
+     ...rest.map(k=>['62–64',KAT[k][0],K(k,i)]),['66',`Dienstfahrten mit eigenem Auto: ${nfN.format(nz(q.dienstkm))} km × 0,30 €`,x.km],['67–69','Dienstreisen: Hotel, Bahn, Nebenkosten',K('reise',i)],
+     ['72–73',`Verpflegung: ${nfN.format(nz(q.v8))} Tage über 8 Std. oder An-/Abreise`,nz(q.v8)*14],['74',`Verpflegung: ${nfN.format(nz(q.v24))} volle Tage`,nz(q.v24)*28],
+     ['','Werbungskosten zusammen',x.wkGesamt]], x.pausch?'Unter 1.230 € gilt automatisch der Pauschbetrag.':'Der Lohn ist in ELSTER über den Belegabruf meist schon vorausgefüllt.'); });
+  j.objekte.forEach((ob,i)=>{ const x=R.v[i]; mk('v'+i,`Anlage V – ${ob.name||'Objekt '+(i+1)}`,[
+     ['4–5','Lage',ob.ort],['13–15','Mieteinnahmen (ohne Umlagen)',nz(ob.miete)],['20','Umlagen / Nebenkosten-Zahlungen der Mieter',nz(ob.umlagen)],['26–31','Sonstige Einnahmen',nz(ob.sonstE)],['32','Summe Einnahmen',x.e],
+     ['33–35','Abschreibung Gebäude (AfA)',x.afa],['46–48','Schuldzinsen',nz(ob.zinsen)],['49–51','Geldbeschaffungskosten',nz(ob.geldbesch)],['55','Erhaltungsaufwendungen, sofort abgezogen',nz(ob.erhalt)],['57–72','Erhaltungsaufwendungen, verteilter Anteil',nz(ob.erhaltVert)],['73–75','Umlagefähige Kosten',nz(ob.nk)],['76–78','Nicht umlagefähige Kosten (Verwaltung, Bank)',nz(ob.verw)],['80–82','Sonstige Kosten',nz(ob.sonstK)],['83','Summe Werbungskosten',x.k],['85','Überschuss (minus = Verlust)',x.u],
+     nz(ob.anteil)<1?['86',`Dein Anteil (${nfP.format(nz(ob.anteil))})`,x.ein]:null], nz(ob.anteil)<1?'Bei mehreren Eigentümern ist meist eine gemeinsame Feststellungserklärung nötig. Dein Anteil kommt dann in die Anlage V-Sonstige.':''); });
+  j.selbst.forEach((s,i)=>{ if (!nz(s.ein)&&!nz(s.aus)) return; const a={frei:'Anlage S',gewerbe:'Anlage G',uebung:'Übungsleiter',ehren:'Ehrenamt'}[s.art]; mk('s'+i,`${a} – ${s.name||'Tätigkeit'}`,[['','Einnahmen',nz(s.ein)],['','Ausgaben',nz(s.aus)],['','Steuerpflichtiger Gewinn',R.s[i]||'0 (steuerfrei)']],s.art==='frei'||s.art==='gewerbe'?'Dazu gehört eine Anlage EÜR.':'Bei Angestellten in Anlage N, sonst Anlage S.'); });
+  if (j.kapital.abgeben) mk('kap','Anlage KAP',[['','Kapitalerträge',nz(j.kapital.ertraege)],['','Sparer-Pauschbetrag',SPARER*R.n],['','Einbehaltene Kapitalertragsteuer',nz(j.kapital.kest)],['','Soli darauf',nz(j.kapital.soli)],['','Kirchensteuer darauf',nz(j.kapital.kist)],['','Günstigerprüfung','ankreuzen']],'Zahlen aus der Steuerbescheinigung der Bank übernehmen.');
+  R.p.forEach((x,i)=>mk('r'+i,'Anlage R'+(zus?' – '+persName(i):''),[['','Steuerpflichtiger Teil der Rente',nz(j.p[i].rente)]]));
+  mk('so','Weitere Einkünfte',[['','Sonstige Einkünfte (z. B. Anlage SO)',nz(j.sonstige)]]);
+  mk('vor','Anlage Vorsorgeaufwand',[['4–10','Rentenversicherung, Arbeitnehmeranteil',R.rv.rvAN],['4–10','Rentenversicherung, Arbeitgeberanteil',R.rv.rvAG],['4–10','Basisrente (Rürup)',R.rv.ruerup],['11–42','Krankenversicherung laut Lohnsteuerbescheinigung',R.rv.kv],['11–42','Pflegeversicherung laut Lohnsteuerbescheinigung',R.rv.pv],['11–42','Kranken-/Pflegeversicherung selbst gezahlt',R.kvSelbst],['43–48','Arbeitslosenversicherung',R.rv.alv],['43–48','Haftpflicht',K('haftpflicht')],['43–48','Unfall / Berufsunfähigkeit / Risikoleben',K('unfallbu')],['43–48','Krankenzusatz',K('kvzusatz')]]);
+  const kn=K('kirche'); mk('sa','Anlage Sonderausgaben',[['','Kirchensteuer nachgezahlt (minus = erstattet)',kn],['','Spenden und Mitgliedsbeiträge',K('spende')],['','Parteispenden und -beiträge',K('partei')],['','Eigene Erstausbildung',K('studium')]],'Die Kirchensteuer vom Lohn steht schon in Anlage N.');
+  mk('agb','Anlage Außergewöhnliche Belastungen',[['','Krankheitskosten',K('krankheit')],['','Pflege-Pauschbetrag: Pflegegrad',T(j.pflege)],['','Pauschbeträge zusammen',R.pb]]);
+  mk('hh','Anlage Haushaltsnahe Aufwendungen',[['','Minijob im Haushalt',K('minijob')],['','Haushaltsnahe Dienstleistungen',K('dienst')],['','Handwerker (nur Arbeitskosten)',K('handwerker')]]);
+  j.kinder.forEach((k,i)=>mk('k'+i,`Anlage Kind – ${k.name||'Kind '+(i+1)}`,[['','Geburtsdatum',fmtDate(k.geb)],['','Steuer-ID des Kindes',k.idnr],['','Monate mit Kindergeld',nfN.format(nz(k.monate))],['','Kindergeld',JAHRE[S.jahr].kg*nz(k.monate)*(zus||k.voll?1:.5)],i===0?['','Kinderbetreuung (alle Kinder, volle Kosten)',K('kinderbetreuung')]:null,i===0?['','Schulgeld (alle Kinder, volle Kosten)',K('schulgeld')]:null,i===0&&j.alleinerziehend?['','Alleinerziehend','ja']:null]));
+  return A;
+}
+const wert=v=>typeof v==='number'?eur(v):String(v);
+const belegListe=()=>R.belege.slice().sort((a,b)=>Object.keys(KAT).indexOf(a.b.kat)-Object.keys(KAT).indexOf(b.b.kat)||String(a.b.datum).localeCompare(b.b.datum));
+
+/* ================= Ansichten ================= */
+const VIEWS={
+uebersicht(){ const j=J(), n=S.belege.filter(b=>jahrVon(b)===S.jahr).length;
+ const leer=R.leer&&!n;
+ const vorj=S.jahre[S.jahr-1], kopier=leer&&vorj&&(vorj.p[0].jobs.length||vorj.objekte.length);
+ return kopf('Übersicht')+backupBanner()+`
+ <section class="card hero">
+  <div><div class="lbl" data-k="ergL">${esc(F.ergL.t)}</div><div class="kpi" style="font-size:36px">${o('erg')}</div><div class="subl">Schätzung${JAHRE[S.jahr].vorlaeufig?' mit den Werten von 2026, bis die für 2027 feststehen':` nach dem Tarif ${S.jahr}`}</div></div>
+  <div data-chart="wohin"></div>
+ </section>
+ <div data-chart="frist"></div>
+ ${todayISO()<='2026-12-31'?'<div class="note warn"><span>Eine freiwillige Erklärung für 2022 muss bis <b>31.12.2026</b> beim Finanzamt sein. Danach verfällt eine mögliche Erstattung. Das Jahr 2022 ist in dieser App nicht enthalten, das geht direkt über ELSTER.</span></div>':''}
+ ${leer?`<div class="sec">So startest du</div><div class="card">
+   ${go('profil','1. Persönliche Angaben','Name, Familienstand, Kirche')}
+   ${go('arbeit','2. Lohnsteuerbescheinigung abtippen','Die Nummern stehen an jedem Feld')}
+   ${go('beruf','3. Arbeitsweg und Homeoffice','Reicht oft schon für eine Erstattung')}
+   ${go('beleg','4. Belege erfassen','Laufend übers Jahr, dauert Sekunden')}
+   ${kopier?`<button class="add" type="button" data-act="vorjahr">Angaben aus ${S.jahr-1} übernehmen</button>`:''}
+   <button class="add" type="button" data-act="demo">Erst mit Beispielwerten ansehen</button></div>`:`
+ <div class="sec">Rechnung</div><div class="card">
+  ${oRow('Summe der Einkünfte','summe')}${oRow('Zu versteuerndes Einkommen','zve')}${oRow('Steuer insgesamt','last')}${oRow('Schon gezahlt','vor')}
+  <button class="row go go-btn" type="button" data-tab="verstehen"><span class="l" style="color:var(--accent);font-weight:600">Schritt für Schritt erklärt</span>${chev}</button></div>
+ <div data-chart="tipps"></div>`}
+ <div class="sec">Angaben</div><div class="card">
+  ${go('profil','Persönliche Angaben',esc(j.veranlagung==='zusammen'?'Zusammen veranlagt':'Einzeln veranlagt')+(S.stamm.p[0].name?' · '+esc(S.stamm.p[0].name):''))}
+  ${go('kinder','Kinder',j.kinder.length?`${j.kinder.length} eingetragen`:'Keine eingetragen')}
+ </div>
+ <p class="hint">Die Zahlen sind eine Schätzung zur Orientierung, keine Steuerberatung. Verbindlich ist nur der Bescheid vom Finanzamt.</p>`; },
+
+profil(){ const j=J(), z=j.veranlagung==='zusammen', P=jp(); const ps=i=>`<div class="sec">${z?(i?'Partner/in':'Du'):'Person'}</div><div class="card">
+  ${fRow('Name',`stamm.p.${i}.name`,'text',{wide:1})}${fRow('Geburtsdatum',`stamm.p.${i}.geb`,'date')}${fRow('Steuer-ID',`stamm.p.${i}.idnr`,'text',{ph:'11 Ziffern',wide:1})}${fRow('Beruf',`stamm.p.${i}.beruf`,'text',{wide:1})}
+  ${sRow('Kirchensteuer',`${P}.p.${i}.kirche`,[['0','keine'],['0.08','8 % (BY, BW)'],['0.09','9 % (übrige)']],'seln')}
+  ${sRow('Behinderung (GdB)',`${P}.p.${i}.gdb`,[['','keine'],...Object.keys(GDB).map(k=>[k,k==='H'?'hilflos / blind':k])])}</div>`;
+ return kopf('Persönliche Angaben')+`<div class="card">${sRow('Veranlagung',`${P}.veranlagung`,[['einzel','Einzeln'],['zusammen','Zusammen']],'sel','Zusammen nur für Verheiratete und eingetragene Partner')}</div>
+ ${ps(0)}${z?ps(1):''}
+ <div class="sec">Adresse und Finanzamt</div><div class="card">${fRow('Straße','stamm.strasse','text',{wide:1})}${fRow('PLZ, Ort','stamm.ort','text',{wide:1})}${fRow('Finanzamt','stamm.finanzamt','text',{wide:1})}${fRow('Steuernummer','stamm.stnr','text',{wide:1,ph:'falls vorhanden'})}</div>
+ <div class="sec">Besonderheiten ${S.jahr}</div><div class="card">
+  ${sRow('Du pflegst jemanden',`${P}.pflege`,[['','nein'],['2','Pflegegrad 2'],['3','Pflegegrad 3'],['4','Pflegegrad 4–5']],'sel','Unbezahlt, zu Hause')}
+  ${cRow('Freibetrag in der Lohnsteuer',`${P}.freibetrag`,'Beim Finanzamt beantragt')}${cRow('Vom Finanzamt aufgefordert',`${P}.aufforderung`)}${cRow('Ich nutze einen Steuerberater',`${P}.berater`,'Verlängert die Frist')}</div>
+ <p class="hint">Bankdaten fragt die App nicht ab. Die trägst du direkt in ELSTER ein oder gibst sie dem Steuerberater.</p>`; },
+
+kinder(){ const j=J(),P=jp(); return kopf('Kinder')+`<div class="card">${j.kinder.map((k,i)=>`<div class="item"><div class="grid2">
+  <div class="full"><label class="cap" for="${pid(`${P}.kinder.${i}.name`)}">Name</label>${inp(`${P}.kinder.${i}.name`,'text')}</div>
+  <div><label class="cap" for="${pid(`${P}.kinder.${i}.geb`)}">Geburtsdatum</label>${inp(`${P}.kinder.${i}.geb`,'date')}</div>
+  <div><label class="cap" for="${pid(`${P}.kinder.${i}.monate`)}">Monate mit Kindergeld</label>${inp(`${P}.kinder.${i}.monate`,'num',{unit:''})}</div>
+  <div class="full"><label class="cap" for="${pid(`${P}.kinder.${i}.idnr`)}">Steuer-ID des Kindes</label>${inp(`${P}.kinder.${i}.idnr`,'text')}</div></div>
+  ${j.veranlagung!=='zusammen'?cRow('Voller Kinderfreibetrag',`${P}.kinder.${i}.voll`,'Zum Beispiel, wenn der andere Elternteil keinen Unterhalt zahlt').replace('class="row"','class="row" style="padding:8px 0;border:0"'):''}
+  <div style="text-align:right">${conf('k'+k.id,P+'.kinder',i,'Kind löschen')}</div></div>`).join('')}${add(P+'.kinder','kind','Kind hinzufügen')}</div>
+  ${j.veranlagung!=='zusammen'?`<div class="card" style="margin-top:12px">${cRow('Alleinerziehend',`${P}.alleinerziehend`,'Kein anderer Erwachsener im Haushalt')}</div>`:''}
+  <p class="hint">Kinderbetreuung und Schulgeld trägst du als Beleg ein.</p>`; },
+
+einnahmen(){ const j=J(); return kopf('Einnahmen')+`<div class="card">
+  ${go('arbeit','Arbeit','Lohn, Lohnsteuer, Sozialabgaben','arbeit')}${go('miete','Vermietung',j.objekte.length?`${j.objekte.length} ${j.objekte.length===1?'Objekt':'Objekte'}`:'Auch Import aus der Vermietungs-App','miete')}
+  ${go('kapital','Kapitalerträge','Aktien, ETF, Zinsen',null,j.kapital.abgeben?eur(nz(j.kapital.ertraege)):'')}${go('selbst','Selbständig und Ehrenamt','Freiberuflich, Gewerbe, Übungsleiter','selbst')}${go('sonstige','Rente, Lohnersatz, Weiteres','Elterngeld, Arbeitslosengeld, Vorauszahlungen')}
+  ${oRow('Summe der Einkünfte','summe','Nach Abzug der Kosten','total')}</div>
+  <p class="hint">Rechts steht jeweils, was nach Abzug der zugehörigen Kosten übrig bleibt. Darauf kommt es steuerlich an.</p>`; },
+
+arbeit(){ const i=UI.pers,q=J().p[i],P=`${jp()}.p.${i}`; return kopf('Arbeit')+persSeg()+`<p class="hint" style="margin:-4px 4px 12px">Übernimm die Beträge aus deiner Lohnsteuerbescheinigung. Die Nr. steht dort links neben jedem Betrag.</p>
+  ${q.jobs.map((b,k)=>{ const p=`${P}.jobs.${k}`; return `<div class="sec">${esc(b.name||'Arbeitgeber '+(k+1))}</div><div class="card">
+   ${fRow('Arbeitgeber',p+'.name','text',{wide:1})}${sRow('Steuerklasse',p+'.klasse',[['1','I'],['2','II'],['3','III'],['4','IV'],['4F','IV mit Faktor'],['5','V'],['6','VI']])}
+   ${[['Bruttoarbeitslohn','brutto','3'],['Lohnsteuer','lst','4'],['Solidaritätszuschlag','soli','5'],['Kirchensteuer','kist','6'],['Fahrtkostenzuschuss','fahrt','17 und 18'],['Rentenversicherung Arbeitgeber','rvAG','22a'],['Rentenversicherung Arbeitnehmer','rvAN','23a'],['Krankenversicherung','kv','25'],['Pflegeversicherung','pv','26'],['Arbeitslosen&shy;versicherung','alv','27']].map(([l,f,n])=>fRow(l,`${p}.${f}`,'num',{sub:'Nr. '+n})).join('')}
+   <div class="row" style="justify-content:flex-end">${conf('j'+b.id,P+'.jobs',k,'Arbeitgeber löschen')}</div></div>`; }).join('')}
+  <div class="card" style="margin-top:12px">${add(P+'.jobs','job','Lohnsteuerbescheinigung hinzufügen')}</div>
+  <div class="sec">Ergebnis</div><div class="card">${oRow('Bruttolohn',`p${i}brutto`)}${oRow('Werbungskosten',`p${i}wk`,'Mindestens der Pauschbetrag')}${oRow('Einkünfte aus Arbeit',`p${i}ein`,'','total')}</div>
+  <p class="hint">Minijobs, die der Arbeitgeber pauschal versteuert, gehören nicht hierher.</p>`; },
+
+miete(){ const j=J(),P=jp(); return kopf('Vermietung')+`<p class="hint" style="margin:-4px 4px 4px">Es zählt, was im Jahr ${S.jahr} tatsächlich auf dem Konto ein- oder ausging.</p>
+  ${j.objekte.map((ob,i)=>{ const p=`${P}.objekte.${i}`, r=(l,f,sub)=>fRow(l,`${p}.${f}`,'num',{sub}); return `<div class="sec">${esc(ob.name||'Objekt '+(i+1))}</div>
+   <div class="card"><details class="item" data-open="${ob.id}" ${UI.open.has(ob.id)?'open':''}><summary><span class="l"><b>${o(`v${i}u`)}</b><small>Einnahmen ${o(`v${i}e`)} · Kosten ${o(`v${i}k`)}</small></span>${chev}</summary></details>
+   <div ${UI.open.has(ob.id)?'':'hidden'}>
+   ${fRow('Bezeichnung',p+'.name','text',{wide:1})}${fRow('Adresse',p+'.ort','text',{wide:1})}${fRow('Dein Anteil',p+'.anteil','pct',{sub:'100 %, wenn es dir allein gehört'})}
+   ${r('Mieteinnahmen','miete','Kaltmiete im Jahr')}${r('Nebenkosten von Mietern','umlagen','Vorauszahlungen und Nachzahlungen')}${r('Sonstige Einnahmen','sonstE','Garage, Zuschüsse')}
+   ${r('Gebäudewert','gebaeude','Kaufpreis und Nebenkosten, ohne Grundstück')}${sRow('Abschreibung',p+'.afaSatz',[['0.02','2 % (Standard)'],['0.025','2,5 % (vor 1925)'],['0.03','3 % (ab 2023)']],'seln')}${fRow('Monate im Jahr',p+'.afaMonate','num',{unit:'',sub:'Im Kaufjahr ab Kaufmonat'})}${fRow('AfA laut Vorjahresbescheid',p+'.afaManuell','numo',{sub:'Ersetzt die Berechnung',ph:'optional'})}
+   ${oRow('Abschreibung im Jahr',`v${i}afa`)}
+   ${r('Schuldzinsen','zinsen','Ohne Tilgung')}${r('Geldbeschaffung','geldbesch','Grundbuch, Notar für das Darlehen')}${r('Reparaturen, sofort','erhalt','Erhaltungsaufwendungen')}${r('Reparaturen, verteilt','erhaltVert','Anteil dieses Jahres bei Verteilung auf 2–5 Jahre')}${r('Umlagefähige Kosten','nk','Grundsteuer, Wasser, Müll, Heizung, Versicherung')}${r('Verwaltung und Bank','verw','Nicht auf Mieter umlegbar')}${r('Sonstige Kosten','sonstK','Fahrten, Anzeigen, Steuerberatung')}
+   <div class="row" style="justify-content:flex-end">${conf('o'+ob.id,P+'.objekte',i,'Objekt löschen')}</div></div></div>`; }).join('')}
+  <div class="card" style="margin-top:12px">${add(P+'.objekte','objekt','Objekt hinzufügen')}</div>
+  <div class="sec">Aus der Vermietungs-App übernehmen</div><div class="card stack">
+   ${vmLokal()?`<p class="muted" style="margin:0">Die Vermietungs-App ist in diesem Browser eingerichtet. Du kannst ihre Daten für ${S.jahr} direkt übernehmen.</p><div class="btnrow"><button class="btn primary" type="button" data-act="vmLokal">Direkt übernehmen</button></div><p class="muted" style="margin:0">Oder mit einer Sicherungsdatei:</p>`:`<p class="muted" style="margin:0">Öffne dort „Daten“ und speichere eine Sicherung in Dateien. Wähle sie dann hier aus. Übernommen werden Kaltmiete, Nebenkosten und Rechnungen für ${S.jahr}. Abschreibung, Zinsen und laufende Kosten ergänzt du hier.</p>`}
+   <label class="cap" for="vmFile" style="margin-bottom:-6px">Sicherungsdatei</label><input id="vmFile" type="file" accept=".json,.txt,application/json,text/plain"><textarea id="vmText" hidden></textarea>
+   <div class="btnrow"><button class="btn primary" type="button" data-act="vmFace">Mit Face ID übernehmen</button></div>
+   <label class="cap" for="vmPw" style="margin-bottom:-6px">Oder mit dem Wiederherstellungscode der Vermietungs-App</label><input id="vmPw" class="in text" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">
+   <div class="btnrow"><button class="btn" type="button" data-act="vmImport">Mit Code übernehmen</button></div>
+   ${UI.vmMsg?`<div class="note ${UI.vmBad?'bad':'info'}" style="margin:0" role="status">${esc(UI.vmMsg)}</div>`:''}</div>`; },
+
+kapital(){ const P=jp()+'.kapital',K=J().kapital; return kopf('Kapitalerträge')+`<div class="card">${cRow('Anlage KAP abgeben',P+'.abgeben','Lohnt sich bei ungenutztem Freibetrag oder niedrigem Steuersatz')}</div>
+  ${K.abgeben?`<div class="sec">Aus den Steuerbescheinigungen aller Banken</div><div class="card">${fRow('Kapitalerträge',P+'.ertraege','num',{sub:'Vor Abzug des Sparer-Pauschbetrags'})}${fRow('Kapitalertragsteuer',P+'.kest')}${fRow('Soli',P+'.soli')}${fRow('Kirchensteuer',P+'.kist')}</div>
+  <div class="note info"><span>${R.kap.e>0?`Nach ${eur0(SPARER*R.n)} Freibetrag bleiben ${eur0(R.kap.e)}. ${R.kap.guenstig?'Mit deinem eigenen Steuersatz ist es günstiger als mit 25 %. Kreuze die Günstigerprüfung an.':'Die 25 % der Bank sind für dich günstiger.'}`:'Deine Erträge liegen unter dem Freibetrag. Einbehaltene Steuer bekommst du zurück.'}</span></div>`:`<p class="hint">Wenn deine Bank die Steuer einbehalten hat und dein Freistellungsauftrag passt, bist du hier fertig. Bei ausländischen Brokern ist die Anlage KAP Pflicht.</p>`}`; },
+
+selbst(){ const j=J(),P=jp(); return kopf('Selbständig und Ehrenamt')+`${j.selbst.map((s,i)=>{const p=`${P}.selbst.${i}`; return `<div class="card" style="margin-bottom:12px">${fRow('Tätigkeit',p+'.name','text',{wide:1})}${sRow('Art',p+'.art',[['frei','Freiberuflich'],['gewerbe','Gewerbe'],['uebung','Übungsleiter'],['ehren','Ehrenamt']])}${fRow('Einnahmen',p+'.ein')}${fRow('Ausgaben',p+'.aus')}${oRow('Steuerpflichtig','s'+i,s.art==='uebung'||s.art==='ehren'?`Bis ${eur0(JAHRE[S.jahr][s.art])} steuerfrei`:'','total')}<div class="row" style="justify-content:flex-end">${conf('s'+s.id,P+'.selbst',i,'Löschen')}</div></div>`;}).join('')}
+  <div class="card">${add(P+'.selbst','selbst','Tätigkeit hinzufügen')}</div><p class="hint">Umsatzsteuer und Gewerbesteuer rechnet die App nicht. Bei einem Gewerbe klärst du das am besten mit dem Steuerberater.</p>`; },
+
+sonstige(){ const i=UI.pers,P=jp(); return kopf('Weiteres')+persSeg()+`<div class="card">${fRow('Lohnersatz',`${P}.p.${i}.lohnersatz`,'num',{sub:'Elterngeld, Arbeitslosen-, Kurzarbeiter-, Krankengeld'})}${fRow('Rente, steuerpflichtiger Teil',`${P}.p.${i}.rente`,'num',{sub:'Laut Rentenbescheinigung'})}</div>
+  <p class="hint">Lohnersatz ist steuerfrei, erhöht aber den Steuersatz für dein übriges Einkommen. BAföG gehört nicht hierher.</p>
+  <div class="sec">Für alle</div><div class="card">${fRow('Andere Einkünfte',`${P}.sonstige`,'num',{sub:'Zum Beispiel Verkauf von Krypto oder Gold innerhalb eines Jahres'})}${fRow('Vorauszahlungen',`${P}.vz`,'num',{sub:'Direkt ans Finanzamt gezahlte Einkommensteuer, Soli, Kirchensteuer'})}</div>`; },
+
+ausgaben(){ const Y=S.jahr, list=S.belege.map((b,i)=>({b,i})).filter(x=>jahrVon(x.b)===Y||belegWert(x.b,Y)), f=UI.filter, sh=f?list.filter(x=>(KGRP.find(g=>g[0]===f)||[,[]])[1].includes(x.b.kat)):list;
+  return kopf('Ausgaben')+`<button class="btn primary" type="button" data-sub="beleg" style="width:100%">Beleg erfassen</button>
+  <div class="card" style="margin-top:12px">${go('beruf','Arbeitsweg, Homeoffice, Dienstreisen','Pauschalen, dafür brauchst du keine Rechnung')}</div>
+  <div class="sec">Was wirkt</div><div class="card">
+   ${R.p.map((x,i)=>oRow('Werbungskosten'+(R.n>1?' – '+esc(persName(i)):''),`p${i}wkGesamt`,x.pausch?`Unter 1.230 €, deshalb zählt der Pauschbetrag`:'Über dem Pauschbetrag')).join('')}
+   ${oRow('Rentenbeiträge','av')}${oRow('Kranken-, Pflege-, weitere Versicherung','kv')}${oRow('Sonderausgaben','sa',R.saPausch?'Pauschbetrag':'Kirchensteuer, Spenden, Ausbildung, Kinder')}${oRow('Krankheitskosten','agb',`Nur der Teil über ${eur0(R.zumutbar)}`)}
+   ${oRow('Direkt von der Steuer','erm','Handwerker, Haushaltshilfe, Parteispenden')}</div>
+  <div class="sec">Belege ${Y} <span style="text-transform:none;letter-spacing:0">${list.length}</span></div>
+  ${list.length?`<div class="tbl-wrap" style="margin-bottom:10px"><div class="seg" role="group" aria-label="Filter">${['',...KGRP.map(g=>g[0])].map(g=>`<button type="button" data-act="filter" data-v="${g}" aria-pressed="${f===g}">${g||'Alle'}</button>`).join('')}</div></div>`:''}
+  <div class="card">${sh.sort((a,b)=>String(b.b.datum).localeCompare(a.b.datum)).map(({b,i})=>{ const w=belegWert(b,Y); return `<button class="row go go-btn" type="button" data-act="bEdit" data-i="${i}"><span class="l">${esc(b.text||KAT[b.kat][0])}<small>${fmtDate(b.datum)} · ${esc(KAT[b.kat][0])}${b.firma?' · '+esc(b.firma):''}</small></span><span class="r nw">${eur(w)}<small>${Math.abs(w-nz(b.betrag))>.01?'von '+eur(nz(b.betrag)):''}${b.da?'':' Beleg fehlt'}</small></span>${chev}</button>`; }).join('')||'<div class="empty">Noch keine Belege. Erfasse sie am besten gleich, wenn sie anfallen.</div>'}</div>`; },
+
+beleg(){ const b=UI.bf||(UI.bf=beleg({datum:S.jahr===new Date().getFullYear()?todayISO():`${S.jahr}-12-31`})), k=KAT[b.kat], z=J().veranlagung==='zusammen', wk=k[1]==='wk', gross=b.kat==='arbeitsmittel';
+  const f=(id,l,h,full)=>`<div class="${full?'full':''}"><label class="cap" for="${id}">${l}</label>${h}</div>`, tx=(id,v,ph,n,u)=>`<span class="fld${u?'':' nounit'}"><input id="${id}" class="in${n?'':' text'}" type="text" ${n?'inputmode="decimal"':''} value="${esc(v)}" placeholder="${esc(ph||'')}" autocomplete="off">${u?`<span class="u">${u}</span>`:''}</span>`;
+  return `<h1 class="title">${b.neu===false?'Beleg ändern':'Beleg erfassen'}</h1><div class="card stack">
+   ${f('bKat','Wofür?',`<select id="bKat" class="in">${KGRP.map(g=>`<optgroup label="${g[0]}">${g[1].map(x=>`<option value="${x}" ${x===b.kat?'selected':''}>${esc(KAT[x][0])}</option>`).join('')}</optgroup>`).join('')}</select>`)}
+   <p class="hint" style="margin:0 2px">${esc(k[2])}</p>
+   <div class="grid2">${f('bBetrag',k[1]==='hw'?'Arbeitskosten':'Betrag (brutto)',tx('bBetrag',b.betrag?fmtIn(b.betrag):'','0',1,'€'))}${f('bDatum','Bezahlt am',`<span class="fld nounit"><input id="bDatum" class="in date" type="date" value="${esc(b.datum)}"></span>`)}
+   ${f('bText','Beschreibung',tx('bText',b.text,'z. B. '+(gross?'Laptop':wk?'Kurs':'Jahresbeitrag')),1)}${f('bFirma','Firma / Empfänger',tx('bFirma',b.firma),1)}
+   ${wk?f('bAnteil','Beruflicher Anteil',tx('bAnteil',fmtIn(nz(b.anteil)*100),'100',1,'%')):''}${gross?f('bNd','Verteilen auf Jahre',tx('bNd',fmtIn(nz(b.nd)||1),'1',1)):''}
+   ${z&&PERSOENLICH.has(k[1])?f('bPers','Person',`<select id="bPers" class="in"><option value="0">${esc(persName(0))}</option><option value="1" ${b.person===1?'selected':''}>${esc(persName(1))}</option></select>`,1):''}</div>
+   ${gross?'<p class="hint" style="margin:0 2px">Bis 952 € brutto und bei Computern reicht 1 Jahr. Sonst üblich: Möbel 13, Handy 5, Kamera 7 Jahre.</p>':''}
+   <div class="row" style="padding:4px 2px;border:0"><label class="l" for="bDa">Beleg liegt vor</label><input id="bDa" class="sw" type="checkbox" role="switch" ${b.da?'checked':''}></div>
+   ${UI.bMsg?`<div class="note ${UI.bBad?'bad':'info'}" style="margin:0" role="status">${esc(UI.bMsg)}</div>`:''}
+   <div class="btnrow"><button class="btn primary" type="button" data-act="bSave">Speichern</button>${b.neu===false?conf('b'+b.id,'belege',S.belege.findIndex(x=>x.id===b.id),'Löschen'):''}</div></div>
+   <p class="hint">Das Bezahldatum entscheidet, in welches Steuerjahr der Beleg gehört.</p>`; },
+
+beruf(){ const i=UI.pers,q=J().p[i],P=`${jp()}.p.${i}`; return kopf('Beruf')+persSeg()+`<div class="sec" style="margin-top:4px">Arbeitsweg</div>
+  ${q.wege.map((w,k)=>{const p=`${P}.wege.${k}`;return `<div class="card" style="margin-bottom:12px">${fRow('Arbeitsort',p+'.ziel','text',{wide:1})}${fRow('Einfache Entfernung',p+'.km','num',{unit:'km',sub:'Kürzeste Straßenstrecke'})}${fRow('Tage im Büro',p+'.tage','num',{unit:'',sub:'Ohne Homeoffice, Urlaub, Krankheit'})}${sRow('Verkehrsmittel',p+'.mittel',[['auto','Auto'],['bahn','Bus / Bahn'],['rad','Rad / zu Fuß']])}${w.mittel==='bahn'?fRow('Ticketkosten im Jahr',p+'.oepnv','num',{sub:'Zählen, wenn sie höher sind'}):''}${oRow('Entfernungspauschale',`w${i}_${k}`,'','total')}<div class="row" style="justify-content:flex-end">${conf('w'+w.id,P+'.wege',k,'Löschen')}</div></div>`;}).join('')}
+  <div class="card">${add(P+'.wege','weg','Arbeitsweg hinzufügen')}</div>
+  <div class="sec">Homeoffice</div><div class="card">${fRow('Tage im Homeoffice',P+'.homeoffice','num',{unit:'',sub:'6 € pro Tag, höchstens 210 Tage'})}${oRow('Pauschale',`p${i}home`)}</div>
+  <div class="sec">Dienstreisen</div><div class="card">${fRow('Fahrten mit eigenem Auto',P+'.dienstkm','num',{unit:'km',sub:'Hin und zurück, 0,30 € pro km'})}${fRow('Tage über 8 Stunden',P+'.v8','num',{unit:'',sub:'Auch An- und Abreisetage, je 14 €'})}${fRow('Volle Tage (24 Stunden)',P+'.v24','num',{unit:'',sub:'Je 28 €'})}</div>
+  <p class="hint">Nur eintragen, was der Arbeitgeber nicht erstattet hat. Hotel und Bahntickets erfasst du als Beleg.</p>
+  <div class="sec">Zusammen</div><div class="card">${oRow('Werbungskosten',`p${i}wkGesamt`,'Mit allen beruflichen Belegen','total')}${oRow('Fehlt bis zum Pauschbetrag',`p${i}fehlt`)}</div>`; },
+
+verstehen(){ return kopf('Verstehen')+`<div class="sec" style="margin-top:0">So rechnet das Finanzamt${ECHT?'':' mit deinen Zahlen'}</div>
+  ${R.leer?`<div class="card stack"><p style="margin:0">Sobald du dein Einkommen eingetragen hast, siehst du hier jeden Rechenschritt. Du kannst dir das vorher an einem Beispiel ansehen.</p><div class="btnrow"><button class="btn primary" type="button" data-act="demo">Beispiel ansehen</button></div></div>`:'<div class="card" data-chart="weg"></div>'}
+  <div class="sec">Was bringt mir eine Ausgabe?</div><div class="card stack">
+   <div class="grid2"><div><label class="cap" for="wasBetrag">Ausgabe</label><span class="fld"><input id="wasBetrag" class="in" inputmode="decimal" value="${esc(fmtIn(nz(UI.was)))}" autocomplete="off"><span class="u">€</span></span></div>
+   <div><label class="cap" for="wasArt">Art</label><select id="wasArt" class="in">${[['wk','Beruflich'],['hw','Handwerker'],['sa','Spende'],['vs','Haftpflicht'],['krank','Krankheit']].map(([k,l])=>`<option value="${k}" ${UI.wasArt===k?'selected':''}>${l}</option>`).join('')}</select></div></div>
+   <div data-chart="was"></div></div>
+  <div class="sec">Steuersatz ${S.jahr}</div><div class="card hero chart" data-chart="kurve"></div>
+  <p class="hint">Mehr verdienen lohnt sich immer: Der höhere Satz gilt nur für den zusätzlichen Teil, nicht für das ganze Einkommen. Die Kurve zeigt das zu versteuernde Einkommen pro Person.</p>
+  <div class="sec">Kurz erklärt</div><div class="card law">${WISSEN().map(([t,h],i)=>`<details class="item" data-open="x${i}" ${UI.open.has('x'+i)?'open':''}><summary><span class="l"><b>${t}</b></span>${chev}</summary><div class="body"><div>${h}</div></div></details>`).join('')}</div>
+  <p class="hint">Rechtsstand Dezember 2026. Allgemeine Information, keine Steuerberatung.</p>`; },
+
+abgabe(){ const j=J(),A=anlagen(),b=UI.weg==='berater',u=unterlagen(); const fertig=A.filter(a=>j.elster[a.id]).length;
+  return kopf('Abgabe')+`<div class="seg full" role="group" aria-label="Weg"><button type="button" data-act="weg" data-v="berater" aria-pressed="${b}">Steuerberater</button><button type="button" data-act="weg" data-v="selbst" aria-pressed="${!b}">Selbst machen</button></div>
+  <div data-chart="frist"></div>
+  <div class="sec">Export</div><div class="card stack">
+   <p class="muted" style="margin:0">${b?'Das PDF enthält alle Angaben, sortiert nach Steuerformularen, mit Belegliste und offenen Punkten.':'Das PDF ist deine Vorlage zum Abtippen in ELSTER, mit den Zeilennummern der Formulare 2025.'}</p>
+   ${cRow('Geschätztes Ergebnis mit ausgeben','settings.schaetzung').replace('class="row"','class="row" style="padding:0 2px;border:0"')}
+   <div class="btnrow"><button class="btn primary" type="button" data-act="pdf">PDF erstellen</button><button class="btn" type="button" data-act="csv">CSV</button><button class="btn" type="button" data-act="txt">Als Text kopieren</button></div>
+   ${UI.msg?`<div class="note ${UI.bad?'bad':'info'}" style="margin:0" role="status">${esc(UI.msg)}</div>`:''}
+   <textarea id="txtOut" class="code" readonly hidden></textarea></div>
+  ${b?`<div class="sec">Unterlagen für den Steuerberater</div><div class="card">${u.map(([k,l,s])=>`<div class="row"><label class="l" for="ck-${k}">${l}${s?`<small>${s}</small>`:''}</label><input id="ck-${k}" class="ck" type="checkbox" data-p="${jp()}.check.${k}" data-t="chk" ${j.check[k]?'checked':''}></div>`).join('')}</div>
+  <div class="sec">Steuerberater</div><div class="card">${fRow('Name / Kanzlei','stamm.stb','text',{wide:1})}${fRow('E-Mail','stamm.stbMail','text',{wide:1})}</div>
+  <div class="card stack" style="margin-top:12px"><label class="cap" for="i-notiz" style="margin:0">Fragen oder Hinweise an den Steuerberater (stehen im PDF)</label><textarea id="i-notiz" class="in" data-p="${jp()}.notiz" data-t="text">${esc(j.notiz)}</textarea><div class="btnrow"><button class="btn" type="button" data-act="mail">E-Mail-Text kopieren</button></div></div>
+  <p class="hint">Bei „PDF erstellen“ öffnet sich das Teilen-Menü. Dort kannst du direkt Mail wählen oder die Datei sichern. Das PDF ist nicht verschlüsselt. Viele Kanzleien haben ein sicheres Portal, frag danach.</p>`
+  :`<div class="sec">So gehst du vor</div><div class="card law"><div class="item body" style="display:block"><ol><li>Konto auf <a href="https://www.elster.de" style="color:var(--accent)">elster.de</a> anlegen. Der Aktivierungsbrief kommt per Post und braucht oft ein bis zwei Wochen.</li><li>„Bescheinigungen“ abrufen (Belegabruf). Lohn und Versicherungen füllen sich dann von selbst.</li><li>Einkommensteuererklärung ${S.jahr} öffnen und die Anlagen unten auswählen.</li><li>Werte übertragen, prüfen lassen, absenden. Belege nur auf Nachfrage schicken.</li></ol></div></div>
+  <div class="sec">Deine Anlagen <span style="text-transform:none;letter-spacing:0">${fertig} von ${A.length} übertragen</span></div>
+  ${A.map(a=>`<div class="card" style="margin-bottom:10px"><details class="item" data-open="a${a.id}" ${UI.open.has('a'+a.id)?'open':''}><summary><span class="l"><b>${esc(a.t)}</b><small>${a.rows.length} ${a.rows.length===1?'Angabe':'Angaben'}</small></span>${j.elster[a.id]?'<span class="chip">Übertragen</span>':''}${chev}</summary>
+   <div class="body" style="gap:0;margin:0 -14px -12px">${a.rows.map(r=>`<div class="row"><span class="l">${esc(r[1])}${r[0]?`<small class="zl">Zeile ${esc(r[0])}</small>`:''}</span><span class="r">${esc(wert(r[2]))}</span></div>`).join('')}${a.hint?`<div class="row muted" style="font-size:13px">${esc(a.hint)}</div>`:''}
+   <div class="row"><label class="l" for="el-${a.id}">In ELSTER übertragen</label><input id="el-${a.id}" class="ck" type="checkbox" data-p="${jp()}.elster.${a.id}" data-t="chk" ${j.elster[a.id]?'checked':''}></div></div></details></div>`).join('')}
+  <p class="hint">Zeilennummern gelten für die Formulare 2025 und können sich in anderen Jahren verschieben. ELSTER führt dich auch über die Bezeichnungen.</p>`}`; },
+
+daten(){ const L=LOCKS||{}, lb=num(S.settings.lastBackup), how=L.prf?'Face ID (Passkey) und Wiederherstellungscode':L.gate?'Face ID als Sperre und Wiederherstellungscode':'Direkt auf diesem Gerät, Wiederherstellungscode als Notfallschlüssel';
+  return `<h1 class="title">Sicherheit &amp; Daten</h1>
+  ${UI.msg?`<div class="note ${UI.bad?'bad':'info'}" style="margin:0 0 12px" role="status">${esc(UI.msg)}</div>`:''}
+  <div class="card"><div class="row"><span class="l">Verschlüsselt<small>AES‑256, nur auf diesem Gerät gespeichert. Die App baut keine Verbindung ins Internet auf.</small></span><span class="chip">Aktiv</span></div>
+   <div class="row"><span class="l">Entsperren<small>${how}</small></span></div><div class="row"><span class="l">Version<small>Web-App ${WEBVER}</small></span></div></div>
+  ${!(L.prf||L.gate)?`<div class="card stack" style="margin-top:10px"><p style="margin:0" class="muted">Mit Face ID öffnet nur noch dein Gesicht die App. Dein iPhone legt dafür einen Passkey im iCloud-Schlüsselbund an.</p>
+   ${UI.fid?'<button class="btn primary" type="button" data-act="fidConfirm">Face ID bestätigen</button>':'<button class="btn primary" type="button" data-act="setupFaceId">Face ID einrichten</button>'}${UI.fidErr?`<div class="note bad" style="margin:0">${esc(UI.fidErr)}</div>`:''}</div>`:''}
+  <div class="sec">Sicherung <span style="text-transform:none;letter-spacing:0">${lb?'zuletzt '+esc(new Date(lb).toLocaleDateString('de-DE')):'noch keine'}</span></div>
+  <div class="card stack"><p style="margin:0" class="muted">Die Sicherung ist eine verschlüsselte Datei. Du öffnest sie mit Face ID oder deinem Wiederherstellungscode, auch auf einem neuen iPhone. Leg sie in der Dateien-App ab, am besten in iCloud Drive.</p>
+   <div class="btnrow"><button class="btn primary" type="button" data-act="backupFile">Sicherung in Dateien speichern</button><button class="btn" type="button" data-act="restoreOpen">Sicherung öffnen</button></div><input id="restoreIn" type="file" accept=".json,application/json,text/plain" hidden></div>
+  <div class="sec">Wiederherstellungscode</div><div class="card stack">${UI.newCode?`<p style="margin:0"><b>Dein neuer Code.</b> Schreib ihn auf. Der alte Code gilt ab jetzt nicht mehr, ältere Sicherungen öffnest du aber weiterhin mit ihrem alten Code.</p><div class="rcode">${fmtCode(UI.newCode)}</div><button class="btn" type="button" data-act="recDone">Ich habe ihn notiert</button>`:'<p style="margin:0" class="muted">Hast du den Code verloren? Erstelle einen neuen. Danach solltest du auch eine neue Sicherung speichern.</p><div class="btnrow"><button class="btn" type="button" data-act="newRecovery">Neuen Code erstellen</button></div>'}</div>
+  <div class="sec">Alle Daten löschen</div><div class="card stack"><p style="margin:0" class="muted">Löscht deine Daten von diesem Gerät. Deine Sicherungsdateien bleiben, wo sie sind. Tippe zur Bestätigung LÖSCHEN ein.</p><label class="sr" for="wipeIn">Bestätigung</label><input id="wipeIn" class="in text" type="text" autocomplete="off" autocapitalize="characters" placeholder="LÖSCHEN"><div class="btnrow"><button class="btn danger" type="button" data-act="wipe">Endgültig löschen</button></div></div>`; },
+
+};
+
+/* ================= Export ================= */
+const dateiName=(ext)=>`Steuerunterlagen-${S.jahr}${ECHT?'-Beispiel':''}.${ext}`;
+const ergZeile=()=>`${R.erg>=0?'Erstattung':'Nachzahlung'} etwa ${eur0(Math.abs(R.erg))}`;
+function offen(){ const a=[]; S.belege.filter(b=>jahrVon(b)===S.jahr&&!b.da).forEach(b=>a.push('Beleg fehlt: '+(b.text||KAT[b.kat][0])+' ('+eur(nz(b.betrag))+')')); unterlagen().filter(u=>!J().check[u[0]]).forEach(u=>a.push('Noch nicht abgehakt: '+u[1])); if (!S.stamm.p[0].idnr) a.push('Steuer-ID fehlt'); return a; }
+function alsText(){ compute(); let t=`Steuerunterlagen ${S.jahr}${ECHT?' (Beispiel)':''}\n`; anlagen().forEach(a=>{ t+=`\n${a.t}\n`; a.rows.forEach(r=>{ t+=`  ${r[1]}${r[0]?` (Zeile ${r[0]})`:''}: ${wert(r[2])}\n`; }); }); const l=belegListe(); if (l.length){ t+='\nBelege\n'; l.forEach(({b,v})=>{ t+=`  ${fmtDate(b.datum)} ${KAT[b.kat][0]}: ${b.text||'–'}${b.firma?', '+b.firma:''}: ${eur(v)}${Math.abs(v-nz(b.betrag))>.01?' (von '+eur(nz(b.betrag))+')':''}\n`; }); } if (S.settings.schaetzung&&!R.leer) t+=`\nEigene Schätzung: ${ergZeile()}\n`; return t; }
+function alsCsv(){ compute(); const c=v=>typeof v==='number'?(Math.round(v*100)/100).toFixed(2).replace('.',','):`"${String(v??'').replace(/^([=+@\-])/,"'$1").replace(/"/g,'""')}"`; const z=[['Bereich','Zeile (Formular 2025)','Bezeichnung','Wert']]; anlagen().forEach(a=>a.rows.forEach(r=>z.push([a.t,r[0],r[1],r[2]]))); z.push([],['Datum','Kategorie','Beschreibung','Firma','Betrag','Davon steuerlich '+S.jahr,'Beleg vorhanden']); belegListe().forEach(({b,v})=>z.push([fmtDate(b.datum),KAT[b.kat][0],b.text,b.firma,nz(b.betrag),v,b.da?'ja':'nein'])); return '\ufeff'+z.map(r=>r.map(c).join(';')).join('\r\n'); }
+
+const wb=ch=>{ const c=ch.codePointAt(0); if (c===0x2212) return 0x96; if (WIN[c]!=null) return WIN[c]; return c<256?c:0x3F; };
+const tw=(s,b,z)=>{ let w=0; for(const ch of String(s)) w+=(b?PW.b:PW.r)[wb(ch)]||556; return w*z/1000; };
+const ps=s=>{ let r=''; for(const ch of String(s)){ const b=wb(ch); r+=b===40||b===41||b===92?'\\'+String.fromCharCode(b):b<32||b>126?'\\'+b.toString(8).padStart(3,'0'):String.fromCharCode(b); } return '('+r+')'; };
+function umbruch(t,w,z,b){ const out=[]; String(t).split('\n').forEach(p=>{ let l=''; p.split(' ').forEach(x=>{ while(tw(x,b,z)>w){ let k=x.length; while(k>1&&tw(x.slice(0,k),b,z)>w) k--; if(l){out.push(l);l='';} out.push(x.slice(0,k)); x=x.slice(k); } const n=l?l+' '+x:x; if (tw(n,b,z)>w&&l){ out.push(l); l=x; } else l=n; }); out.push(l); }); return out; }
+function buildPdf(){
+  compute(); const Y=S.jahr,W=595.28,H=841.89,M=48,C={ink:'0.08 0.10 0.13',muted:'0.38 0.41 0.46',line:'0.84 0.85 0.88',acc:'0.48 0.21 0.34',soft:'0.96 0.94 0.95'}, pages=[]; let ops,y,cur='';
+  const f2=v=>v.toFixed(2);
+  const T=(s,x,yy,q={})=>{ const z=q.size||9.5,b=!!q.bold,w=tw(s,b,z); ops.push(`BT /${b?'F2':'F1'} ${z} Tf ${q.color||C.ink} rg ${f2(q.align==='right'?x-w:x)} ${f2(yy)} Td ${ps(s)} Tj ET`); };
+  const Rf=(x,yy,w,h,c)=>ops.push(`${c} rg ${f2(x)} ${f2(yy)} ${f2(w)} ${f2(h)} re f`), L=(yy,c=C.line,w=.6)=>ops.push(`${c} RG ${w} w ${M} ${f2(yy)} m ${W-M} ${f2(yy)} l S`);
+  const page=()=>{ ops=[]; pages.push(ops); y=H-M; if (pages.length>1){ T(`Steuerunterlagen ${Y}${S.stamm.p[0].name?' · '+S.stamm.p[0].name:''}`,M,y,{size:8.5,color:C.muted}); y-=22; } };
+  const need=h=>{ if (y-h<M+24){ page(); if (cur){ T(cur+' (Fortsetzung)',M,y-8,{size:9,color:C.muted}); y-=20; } } };
+  const titel=(t,h=70)=>{ cur=''; need(h); y-=14; Rf(M,y-5,3,14,C.acc); T(t,M+10,y-2,{size:12.5,bold:true}); y-=16; cur=t; };
+  // cols: [Titel, x, Breite, rechts?]
+  const tabelle=(cols,rows)=>{ const kopfz=()=>{ Rf(M,y-17,W-2*M,17,C.soft); cols.forEach(c=>T(c[0],c[3]?c[1]+c[2]:c[1],y-11.5,{size:8,bold:true,color:C.muted,align:c[3]?'right':'left'})); y-=17; }; kopfz();
+    rows.forEach(r=>{ const b=!!r.fett, z=cols.map((c,i)=>umbruch(r[i]??'',c[2],9,b)), h=Math.max(...z.map(x=>x.length))*11.5+7; const n=pages.length; need(h); if (pages.length!==n) kopfz(); z.forEach((ls,i)=>ls.forEach((t,k)=>T(t,cols[i][3]?cols[i][1]+cols[i][2]:cols[i][1],y-12-k*11.5,{size:9,bold:b,color:i===0&&cols[0][0]==='Zeile'?C.muted:C.ink,align:cols[i][3]?'right':'left'}))); y-=h; L(y); }); y-=6; };
+  const absatz=(t,q={})=>umbruch(t,W-2*M,q.size||9.5,q.bold).forEach(l=>{ need(14); T(l,M,y-10,q); y-=13; });
+  page();
+  T(`Steuerunterlagen ${Y}`,M,y-14,{size:24,bold:true}); y-=34; T((ECHT?'BEISPIEL, keine echten Daten · ':'')+[S.stamm.p[0].name,J().veranlagung==='zusammen'?S.stamm.p[1].name:''].filter(Boolean).join(' und '),M,y,{size:11,color:C.muted}); y-=14;
+  if (S.stamm.stb){ T('Für: '+S.stamm.stb,M,y-3,{size:10,color:C.muted}); y-=16; }
+  if (S.settings.schaetzung&&!R.leer){ y-=8; Rf(M,y-58,W-2*M,58,C.soft); [[R.erg>=0?'Erwartete Erstattung':'Erwartete Nachzahlung',eur0(Math.abs(R.erg))],['Zu versteuerndes Einkommen',eur0(R.zve)],['Steuer insgesamt',eur0(R.last)],['Schon gezahlt',eur0(R.vor)]].forEach((k,i)=>{ const x=M+12+i*124; T(k[0],x,y-20,{size:8,color:C.muted}); T(k[1],x,y-41,{size:15,bold:true}); }); y-=70; T('Eigene Schätzung mit der App. Vereinfachte Rechnung ohne Gewähr.',M,y,{size:8,color:C.muted}); y-=6; }
+  const nt=J().notiz.trim(); if (nt){ titel('Fragen und Hinweise'); absatz(nt); y-=4; }
+  const A=anlagen(), zc=[['Zeile',M+8,48],['Angabe',M+62,300],['Wert',M+372,W-2*M-380,1]];
+  A.forEach(a=>{ titel(a.t); tabelle(zc,a.rows.map(r=>{ const z=[r[0],r[1],wert(r[2])]; z.fett=/^(Summe|Überschuss|Werbungskosten zusammen|Steuerpflichtiger Gewinn)/.test(r[1]); return z; })); });
+  const js=J().p.slice(0,R.n).flatMap(p=>p.jobs); if (js.length){ titel('Arbeitgeber'); tabelle([['Arbeitgeber',M+8,190],['Klasse',M+206,40],['Brutto',M+250,80,1],['Lohnsteuer',M+336,80,1],['Kirchensteuer',M+420,W-2*M-428,1]],js.map(j=>[j.name||'–',({1:'I',2:'II',3:'III',4:'IV','4F':'IV F',5:'V',6:'VI'})[j.klasse]||'',eur(nz(j.brutto)),eur(nz(j.lst)),eur(nz(j.kist))])); }
+  const l=belegListe(); if (l.length){ titel('Belegliste'); const g={}; l.forEach(x=>(g[x.b.kat]=g[x.b.kat]||[]).push(x)); const rows=[]; Object.keys(g).forEach(k=>{ g[k].forEach(({b,v})=>rows.push([fmtDate(b.datum),KAT[k][0],[b.text,b.firma].filter(Boolean).join(', ')+(b.da?'':' (Beleg fehlt)'),eur(nz(b.betrag)),eur(v)])); if (g[k].length>1){ const s=['','Summe '+KAT[k][0],'',eur(g[k].reduce((a,x)=>a+nz(x.b.betrag),0)),eur(g[k].reduce((a,x)=>a+x.v,0))]; s.fett=1; rows.push(s); } }); tabelle([['Datum',M+8,54],['Kategorie',M+66,118],['Beschreibung',M+190,160],['Betrag',M+354,66,1],['Zählt '+Y,M+426,W-2*M-434,1]],rows); }
+  const of=offen(); if (of.length){ titel('Offene Punkte',40); of.forEach(t=>absatz('•  '+t)); }
+  y-=8; absatz('Zeilennummern beziehen sich auf die Formulare 2025.',{size:8,color:C.muted});
+  pages.forEach((p,i)=>{ ops=p; L(M-4,C.line,.5); T(`Erstellt am ${fmtDate(todayISO())}`,M,M-17,{size:8,color:C.muted}); T(`Seite ${i+1} von ${pages.length}`,W-M,M-17,{size:8,color:C.muted,align:'right'}); });
+  const objs=[],ad=s=>objs.push(s); ad('<< /Type /Catalog /Pages 2 0 R >>'); ad(''); ad('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); ad('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const kids=pages.map(p=>{ const c=p.join('\n'), ci=ad(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`); return ad(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`); });
+  objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
+  let out='%PDF-1.4\n'; const off=[]; objs.forEach((s,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${s}\nendobj\n`; }); const xr=out.length;
+  return out+`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Title ${ps('Steuerunterlagen '+Y)} >> >>\nstartxref\n${xr}\n%%EOF`;
+}
+function sichern(name,data,mime){ // Teilen-Menü auf dem Handy, sonst Download
+  shareOrDownload(new Blob([data],{type:mime}),name).then(ok=>melde(ok?`${name} ist fertig.`:'Abgebrochen. Du kannst es jederzeit noch einmal versuchen.')); }
+const melde=(t,b)=>{ UI.msg=t; UI.bad=!!b; if (!S) return; const y=sy(); render(); sto(y); };
+function kopiere(t,ok){ const zeig=()=>{ UI.msg='Kopieren ging nicht. Markiere den Text unten und kopiere ihn.'; UI.bad=true; render(); const x=$('#txtOut'); if (x){ x.hidden=false; x.value=t; x.focus(); x.select(); } }; const p=navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject(); p.then(()=>{ UI.msg=ok; UI.bad=false; const y=sy(); render(); sto(y); },zeig); }
+const mailText=()=>`Betreff: Unterlagen Einkommensteuer ${S.jahr}${S.stamm.p[0].name?' – '+S.stamm.p[0].name:''}\n\nGuten Tag${S.stamm.stb?' '+S.stamm.stb:''},\n\nim Anhang finden Sie meine Unterlagen für die Einkommensteuererklärung ${S.jahr}. Die Angaben sind nach Anlagen sortiert, die Belegliste steht am Ende. Originalbelege reiche ich gern nach, wenn Sie sie brauchen.\n\nBitte sagen Sie mir kurz, ob noch etwas fehlt.\n\nViele Grüße\n${S.stamm.p[0].name}`;
+
+/* ================= Import aus der Vermietungs-App ================= */
+// Liest nur. Im selben Browser liegt der verschlüsselte Tresor der Vermietungs-App, sonst kommt er als Sicherungsdatei.
+const vmLokal=()=>{ try{ const v=JSON.parse(localStorage.getItem('vm.web.v3')||'null'); return v&&v.v===3&&v.locks?v:null; }catch(e){ return null; } };
+const vmDevKey=()=>new Promise((res,rej)=>{ const r=indexedDB.open('vermietung',1); r.onupgradeneeded=()=>r.result.createObjectStore('keys'); r.onerror=()=>rej(r.error); r.onsuccess=()=>{ const q=r.result.transaction('keys').objectStore('keys').get('dev'); q.onsuccess=()=>{ r.result.close(); res(q.result); }; q.onerror=()=>rej(q.error); }; });
+async function vmOeffnen(v,art,code){
+  const L=v.locks; let raw;
+  if (art==='code'){ if (normCode(code).length!==24) throw new Error('Der Code hat 24 Zeichen (ohne Bindestriche).'); try{ raw=await unwrapWith(await kekFromCode(code,L.rec.salt,L.rec.iter||150000),L.rec); }catch(e){ throw new Error('Der Code passt nicht zu dieser Sicherung.'); } }
+  else if (L.prf){ let g; try{ g=await passkeyGet(L.prf.cred,ub64(L.prf.salt)); }catch(e){ throw new Error('Face ID wurde abgebrochen oder hat nicht geklappt. Nutze sonst den Wiederherstellungscode.'); } if (!g.prfFirst) throw new Error('Face ID geht hier nicht. Nutze den Wiederherstellungscode.'); raw=await unwrapWith(await kekFromPrf(g.prfFirst,'vermietung-v3'),L.prf); }
+  else if (art==='lokal'&&L.dev){ if (L.gate) try{ await passkeyGet(L.gate.cred,null); }catch(e){ throw new Error('Face ID wurde abgebrochen.'); } const k=await vmDevKey(); if (!k) throw new Error('Der Geräteschlüssel fehlt. Nutze eine Sicherungsdatei mit Code.'); raw=await unwrapWith(k,L.dev); }
+  else throw new Error('Diese Sicherung öffnest du mit dem Wiederherstellungscode.');
+  return (await openV3(raw,v)).data;
+}
+async function vmImport(art){
+  UI.vmBad=true; const txt=($('#vmText').value||'').trim(), code=$('#vmPw').value;
+  try{ let d;
+    if (art==='lokal') d=await vmOeffnen(vmLokal(),'lokal');
+    else { if (!txt) throw new Error('Wähle zuerst die Sicherungsdatei der Vermietungs-App aus.'); let v; try{ v=JSON.parse(txt); }catch(e){ throw new Error('Diese Datei ist keine Sicherung der Vermietungs-App.'); }
+      if (v&&v.v===3&&v.app==='vermietung'&&v.locks) d=await vmOeffnen(v,art==='face'?'face':'code',code); else if (v&&v.v===3) throw new Error('Diese Sicherung gehört zu einer anderen App.'); else d=v; }
+    if (!d||!Array.isArray(d.objekte)||!d.objekte.length) throw new Error('Das Backup enthält keine Objekte.');
+    const Y=S.jahr, im=h=>String(h.datum).slice(0,4)===String(Y), sum=a=>(a||[]).filter(im).reduce((x,h)=>x+parseNum(h.kosten),0);
+    const N=v=>typeof v==='number'?v:parseNum(v);
+    d.objekte.forEach(ob=>{ let miete=0,nk=0,erh=sum(ob.historie); (ob.einheiten||[]).forEach(u=>{ const vs=[...(u.verlauf||[])].filter(v=>isISO(v.datum)).sort((a,b)=>b.datum.localeCompare(a.datum));
+        for(let m=1;m<=12;m++){ const ym=`${Y}-${String(m).padStart(2,'0')}`; if (isISO(u.beginn)&&u.beginn.slice(0,7)>ym) continue; if (isISO(u.ende)&&u.ende.slice(0,7)<ym) continue; let K=N(u.kalt); for(const v of vs){ if (v.datum.slice(0,7)>ym) K=N(v.alt); else break; } miete+=K; nk+=N(u.nk); }
+        erh+=(u.historie||[]).filter(im).reduce((x,h)=>x+N(h.kosten),0); });
+      const L=J().objekte; let z=L.find(x=>x.vm===ob.id); if (!z){ const vor=(S.jahre[Y-1]||{objekte:[]}).objekte.find(x=>x.vm===ob.id); z=objekt({vm:ob.id,...(vor?{gebaeude:vor.gebaeude,afaSatz:vor.afaSatz,afaManuell:vor.afaManuell,anteil:vor.anteil}:{})}); L.push(z); }
+      Object.assign(z,{name:String(ob.name||'Objekt'),ort:String(ob.ort||''),miete:Math.round(miete*100)/100,umlagen:Math.round(nk*100)/100,erhalt:Math.round(erh*100)/100}); UI.open.add(z.id); });
+    UI.vmBad=false; UI.vmMsg=`${d.objekte.length} ${d.objekte.length===1?'Objekt':'Objekte'} für ${Y} übernommen. Prüfe die Beträge und ergänze Abschreibung, Zinsen und laufende Kosten.`; scheduleSave();
+  }catch(e){ UI.vmMsg=e.message||'Import fehlgeschlagen.'; }
+  render(); sto(0);
+  if (UI.vmBad){ const n=$('#vmText'); if (n){ n.value=txt; const m=document.querySelector('#view .note.bad'); if (m) m.scrollIntoView({block:'center'}); } }
+}
+
+/* ================= Interaktion ================= */
+const NEU={job,weg,objekt,selbst,kind};
+function lesBeleg(){ const g=i=>$('#'+i), b=UI.bf; if (!g('bKat')) return; b.kat=g('bKat').value; b.betrag=parseNum(g('bBetrag').value); b.datum=g('bDatum').value; b.text=g('bText').value.trim(); b.firma=g('bFirma').value.trim(); b.da=g('bDa').checked; if (g('bAnteil')) b.anteil=g('bAnteil').value.trim()===''?1:Math.min(1,Math.max(0,parseNum(g('bAnteil').value)/100)); if (g('bNd')) b.nd=Math.max(1,parseNum(g('bNd').value)||1); if (g('bPers')) b.person=Number(g('bPers').value); }
+function onInput(e){ const el=e.target;
+  if (el.id==='wasBetrag'){ UI.was=Math.max(0,parseNum(el.value)); refresh(); return; }
+  if (el.id==='wasArt'){ UI.wasArt=el.value; refresh(); return; }
+  if (el.id==='bKat'&&e.type==='change'){ lesBeleg(); UI.bMsg=''; render(); return; }
+  const p=el.dataset.p; if (!p) return; const t=el.dataset.t;
+  const v=t==='num'?parseNum(el.value):t==='numo'?(el.value.trim()===''?'':parseNum(el.value)):t==='pct'?parseNum(el.value)/100:t==='seln'?Number(el.value):t==='chk'?el.checked:el.value;
+  setP(S,p,v);
+  if (p==='jahr'){ UI.msg=UI.vmMsg=''; UI.confirm=null; }
+  if (e.type==='change'&&['sel','seln','chk'].includes(t)){ const y=sy(),id=el.id; render(); sto(y); const n=document.getElementById(id); if (n) n.focus({preventScroll:true}); } else refresh();
+  scheduleSave(); }
+function nav(o){ Object.assign(UI,{confirm:null,msg:'',vmMsg:''},o); render(); sto(0); }
+let stapel=[];
+function onClick(e){
+  const tb=e.target.closest('[data-tab]'); if (tb){ stapel=[]; UI.bf=null; UI.bMsg=''; nav({tab:tb.dataset.tab,sub:null}); return; }
+  const sb=e.target.closest('[data-sub]'); if (sb){ const s=sb.dataset.sub; if (TABS.some(t=>t[0]===s)){ stapel=[]; nav({tab:s,sub:null}); return; } stapel.push([UI.tab,UI.sub]); if (s==='beleg'){ UI.bf=null; UI.bMsg=''; } nav({sub:s}); return; }
+  const b=e.target.closest('[data-act]'); if (!b) return; const a=b.dataset.act, d=b.dataset, bleib=()=>{ const y=sy(); render(); sto(y); };
+  if (a==='add'){ const n=NEU[d.kind](); if (d.kind==='objekt') UI.open.add(n.id); if (d.kind==='weg'&&J().p[UI.pers].jobs[0]) n.ziel=J().p[UI.pers].jobs[0].name; getP(S,d.p).push(n); bleib(); scheduleSave(); }
+  else if (a==='arm'){ if (UI.sub==='beleg') lesBeleg(); UI.confirm=d.key; bleib(); setTimeout(()=>{ if (UI.confirm===d.key&&S){ UI.confirm=null; if (UI.sub==='beleg') lesBeleg(); bleib(); } },4000); }
+  else if (a==='del'){ getP(S,d.p).splice(Number(d.i),1); UI.confirm=null; scheduleSave(); if (d.p==='belege') back(); else bleib(); }
+  else if (a==='pers'){ UI.pers=Number(d.v); bleib(); }
+  else if (a==='weg'){ UI.weg=d.v; UI.msg=''; bleib(); }
+  else if (a==='filter'){ UI.filter=d.v; bleib(); }
+  else if (a==='bEdit'){ stapel.push([UI.tab,UI.sub]); UI.bMsg=''; UI.bf=Object.assign({},S.belege[Number(d.i)],{neu:false}); nav({sub:'beleg'}); }
+  else if (a==='bSave'){ lesBeleg(); const x=UI.bf; UI.bBad=true;
+    if (!x.betrag){ UI.bMsg='Trage einen Betrag ein.'; bleib(); $('#bBetrag').focus(); return; }
+    if (!isISO(x.datum)||!JAHRE[jahrVon(x)]){ UI.bMsg='Wähle ein Datum zwischen 2023 und 2027.'; bleib(); return; }
+    const alt=x.neu===false, r=beleg(x); delete r.neu; const ix=S.belege.findIndex(q=>q.id===r.id); if (ix>=0) S.belege[ix]=r; else S.belege.push(r); scheduleSave();
+    if (alt){ back(); return; }
+    UI.bBad=false; UI.bMsg=`Gespeichert: ${eur(r.betrag)} für ${KAT[r.kat][0]}${jahrVon(r)!==S.jahr?`. Zählt für ${jahrVon(r)}`:''}.`; UI.bf=beleg({kat:r.kat,datum:r.datum,person:r.person}); bleib(); }
+  else if (a==='vorjahr'){ const v=JSON.parse(JSON.stringify(S.jahre[S.jahr-1])), z=J(); ['veranlagung','alleinerziehend','pflege','berater','freibetrag'].forEach(k=>z[k]=v[k]);
+    z.p=v.p.map(p=>person({kirche:p.kirche,gdb:p.gdb,jobs:p.jobs.map(q=>({name:q.name,klasse:q.klasse})),wege:p.wege.map(w=>Object.assign(w,{id:uid()}))}));
+    z.objekte=v.objekte.map(q=>objekt({vm:q.vm,name:q.name,ort:q.ort,anteil:q.anteil,gebaeude:q.gebaeude,afaSatz:q.afaSatz,afaManuell:q.afaManuell})); z.kinder=v.kinder.map(k=>kind(Object.assign(k,{id:uid(),monate:12}))); render(); scheduleSave(); }
+  else if (a==='demo'){ if (!ECHT){ if (saveTimer) saveNow(); const x=beispiel(); ECHT=S; S=x; } stapel=[]; nav({tab:UI.tab,sub:null}); setStatus(false,'Beispiel'); }
+  else if (a==='demoAus'){ S=ECHT; ECHT=null; stapel=[]; setStatus(false,'Verschlüsselt gespeichert'); nav({tab:'uebersicht',sub:null}); }
+  else if (a==='pdf'){ let s; try{ s=buildPdf(); }catch(x){ UI.msg='Das PDF konnte nicht erstellt werden.'; UI.bad=true; bleib(); return; } sichern(dateiName('pdf'),Uint8Array.from(s,c=>c.charCodeAt(0)),'application/pdf'); }
+  else if (a==='csv') sichern(dateiName('csv'),alsCsv(),'text/csv');
+  else if (a==='txt') kopiere(alsText(),'Kopiert. Du kannst den Text jetzt zum Beispiel in eine E-Mail einfügen.');
+  else if (a==='mail') kopiere(mailText(),'E-Mail-Text kopiert. Häng das PDF an, bevor du sie abschickst.');
+  else if (a==='vmImport') vmImport();
+  else if (a==='vmLokal') vmImport('lokal');
+  else if (a==='vmFace') vmImport('face');
+  else if (a==='clearNotice'){ UI.notice=''; bleib(); }
+  else if (ECHT&&(a==='wipe'||a==='backupFile'||WEBACT[a])){ melde('Beende zuerst das Beispiel (oben).',true); }
+  else if (a==='backupFile') saveSicherung(); else if (a==='wipe') wipe(); else if (WEBACT[a]) WEBACT[a](b);
+}
+function back(){ const p=stapel.pop()||[UI.tab,null]; UI.bf=null; UI.bMsg=''; nav({tab:p[0],sub:p[1]}); }
+document.addEventListener('toggle',e=>{ const d=e.target; if (!d.dataset||!d.dataset.open) return; const war=UI.open.has(d.dataset.open); d.open?UI.open.add(d.dataset.open):UI.open.delete(d.dataset.open); if (d.nextElementSibling&&d.parentElement.classList.contains('card')&&war!==d.open) d.nextElementSibling.hidden=!d.open; },true);
+
+
+document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.target.files[0]) $('#vmText').value=(await e.target.files[0].text()).trim(); });
+/* ================= Web-Version: Speichern, Schlüssel, Entsperren (wie Finanzplanung Web) ================= */
+/* Aufbau:
+   - Die Daten werden mit einem zufälligen Datenschlüssel (DEK, AES-256-GCM) verschlüsselt.
+   - Der DEK liegt nur "eingepackt" im Tresor, mit mehreren Schlössern:
+       rec  = Wiederherstellungscode (immer vorhanden, zum Aufschreiben)
+       prf  = Face ID / Fingerabdruck über einen Passkey (WebAuthn-PRF)
+       gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
+       dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
+   - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
+const WEBVER = '1';
+const WEB_KEY = 'st.web.v3';
+let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
+const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const rnd = n => crypto.getRandomValues(new Uint8Array(n));
+const fmtCode = c => c.match(/.{1,4}/g).join('-');
+const normCode = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newRecoveryCode(){ const b=rnd(24); let s=''; for (const x of b) s+=RC_ALPHA[x&31]; return s; }
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---- Speichern ---- */
+function setStatus(busy,text){ const s=$('#saveStatus'); if(!s) return; s.classList.toggle('busy',busy); s.lastChild.textContent=text; }
+function scheduleSave(){ if (ECHT) return; setStatus(true,'Speichert …'); clearTimeout(saveTimer); saveTimer=setTimeout(saveNow,500); }
+
+/* ---- Hilfen ---- */
+async function aesKey(raw, usages=['encrypt','decrypt']){ return crypto.subtle.importKey('raw', raw, {name:'AES-GCM'}, false, usages); }
+async function wrapWith(kek, raw){ const iv=rnd(12); const w=await crypto.subtle.encrypt({name:'AES-GCM',iv}, kek, raw); return {iv:b64(iv), w:b64(w)}; }
+async function unwrapWith(kek, lock){ return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(lock.iv)}, kek, ub64(lock.w))); }
+async function kekFromCode(code, saltB64, iter){
+  const base = await crypto.subtle.importKey('raw', te.encode(normCode(code)), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:ub64(saltB64), iterations:iter, hash:'SHA-256'}, base, {name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
+}
+async function kekFromPrf(prfOut, info='steuern-v3'){
+  const base = await crypto.subtle.importKey('raw', prfOut, 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF', hash:'SHA-256', salt:new Uint8Array(32), info:te.encode(info)}, base, {name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
+}
+
+/* ---- Geräteschlüssel (nicht exportierbar, IndexedDB) ---- */
+function idb(){ return new Promise((res,rej)=>{ const r=indexedDB.open('steuern',1); r.onupgradeneeded=()=>r.result.createObjectStore('keys'); r.onsuccess=()=>res(r.result); r.onerror=()=>rej(r.error); }); }
+async function idbGet(k){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('keys').objectStore('keys').get(k); t.onsuccess=()=>res(t.result); t.onerror=()=>rej(t.error); }); }
+async function idbSet(k,v){ const db=await idb(); return new Promise((res,rej)=>{ const t=db.transaction('keys','readwrite'); t.objectStore('keys').put(v,k); t.oncomplete=()=>res(); t.onerror=()=>rej(t.error); }); }
+async function idbDel(k){ try { const db=await idb(); await new Promise(res=>{ const t=db.transaction('keys','readwrite'); t.objectStore('keys').delete(k); t.oncomplete=res; t.onerror=res; }); } catch(e){} }
+async function deviceKeyGet(create){
+  try { const k=await idbGet('dev'); if (k) return k; } catch(e){}
+  if (!create) return null;
+  const k = await crypto.subtle.generateKey({name:'AES-GCM',length:256}, false, ['encrypt','decrypt']);
+  try { await idbSet('dev',k); } catch(e){ return null; }
+  return k;
+}
+
+/* ---- Passkey (Face ID / Fingerabdruck) ---- */
+const passkeyAvailable = async () => { try { return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); } catch(e){ return false; } };
+async function passkeyCreate(prfSalt){
+  const cred = await navigator.credentials.create({publicKey:{
+    rp:{name:'Steuern', id:location.hostname},
+    user:{id:rnd(16), name:'Steuern', displayName:'Steuern'},
+    challenge:rnd(32),
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{residentKey:'required', requireResidentKey:true, userVerification:'required', authenticatorAttachment:'platform'},
+    extensions:{prf:{eval:{first:prfSalt}}},
+    timeout:120000
+  }});
+  const ext = cred.getClientExtensionResults ? cred.getClientExtensionResults() : {};
+  return {id:b64(cred.rawId), prfEnabled: !!(ext.prf && ext.prf.enabled), prfFirst: ext.prf && ext.prf.results && ext.prf.results.first ? new Uint8Array(ext.prf.results.first) : null};
+}
+async function passkeyGet(credB64, prfSalt){
+  const opts = {challenge:rnd(32), userVerification:'required', timeout:120000, rpId:location.hostname};
+  if (credB64) opts.allowCredentials=[{type:'public-key', id:ub64(credB64)}];
+  if (prfSalt) opts.extensions={prf:{eval:{first:prfSalt}}};
+  const a = await navigator.credentials.get({publicKey:opts});
+  const ext = a.getClientExtensionResults ? a.getClientExtensionResults() : {};
+  return {id:b64(a.rawId), prfFirst: ext.prf && ext.prf.results && ext.prf.results.first ? new Uint8Array(ext.prf.results.first) : null};
+}
+
+/* ---- Tresor lesen/schreiben ---- */
+async function sealV3(data){
+  const iv=rnd(12);
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv}, KEY, te.encode(JSON.stringify(data)));
+  return {v:3, app:'steuern', iv:b64(iv), ct:b64(ct), locks:LOCKS, updated:Date.now()};
+}
+async function openV3(raw, v){ const k=await aesKey(raw); const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub64(v.iv)}, k, ub64(v.ct)); return {k, data:JSON.parse(td.decode(pt))}; }
+function writeV3(v){ CUR_VAULT = JSON.stringify(v); localStorage.setItem(WEB_KEY, CUR_VAULT); }
+function saveNow(){
+  clearTimeout(saveTimer); saveTimer=null;
+  if (!KEY||!S) return saving;
+  const data=JSON.parse(JSON.stringify(ECHT||S));
+  saving = saving.then(async()=>{
+    try { writeV3(await sealV3(data)); setStatus(false,'Verschlüsselt gespeichert'); }
+    catch(err){ setStatus(true,'Speichern fehlgeschlagen. Bitte Sicherung speichern'); }
+  });
+  return saving;
+}
+
+/* ---- Teilen / Speichern in Dateien ---- */
+function downloadBlob(blob,name){ try{ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1500); }catch(e){} }
+function shareOrDownload(blob,name){
+  try {
+    const file = new File([blob], name, {type: blob.type || 'application/octet-stream'});
+    if (navigator.canShare && navigator.canShare({files:[file]})) return navigator.share({files:[file], title:name}).then(()=>true, e=> e && e.name==='AbortError' ? false : (downloadBlob(blob,name), true));
+  } catch(e){}
+  downloadBlob(blob,name); return Promise.resolve(true);
+}
+/* ---- Bildschirme vor dem Öffnen ---- */
+const LK = { set(msg, html, err=''){ $('#app').hidden=true; $('#lock').hidden=false; $('#lockMsg').innerHTML=msg; $('#lkBody').innerHTML=html||''; $('#lkErr').textContent=err; } };
+const lkBtn = (id,label,cls='primary') => `<button id="${id}" class="btn ${cls}" type="button">${label}</button>`;
+const lkLink = (id,label,style='') => `<button id="${id}" class="link" type="button" style="${style}">${label}</button>`;
+function on(id,fn){ const el=document.getElementById(id); if (el) el.addEventListener('click',fn); }
+
+function showWelcome(note){
+  LK.set(note ? esc(note) : 'Deine Steuerunterlagen, verschlüsselt auf diesem Gerät. Du entsperrst mit Face ID, und ein Wiederherstellungscode sichert dich ab.',
+    lkBtn('wlStart','Einrichten')+lkLink('wlRestore','Sicherung wiederherstellen')+'<input id="wlFile" type="file" accept=".json,application/json,text/plain" hidden>');
+  on('wlStart', setupStart);
+  on('wlRestore', ()=>$('#wlFile').click());
+  $('#wlFile').addEventListener('change', e=>readBackupFile(e.target.files[0]));
+}
+
+/* Einrichtung: 1) Code zeigen, 2) Code bestätigen, 3) Face ID */
+let SETUP=null;
+async function setupStart(){
+  DEKRAW = rnd(32);
+  const code=newRecoveryCode(), salt=b64(rnd(16)), iter=150000;
+  LOCKS = {rec:{salt, iter, ...(await wrapWith(await kekFromCode(code,salt,iter), DEKRAW))}};
+  SETUP = {code};
+  LK.set('<b>Dein Wiederherstellungscode.</b> Schreib ihn auf oder speichere ihn in einer gesperrten Notiz. Ohne Face ID kommst du nur damit an deine Daten.',
+    `<div class="rcode" id="rcode">${fmtCode(code)}</div>
+     ${lkBtn('rcCopy','Code kopieren','')}
+     <label class="sr" for="rcCheck">Letzte 4 Zeichen</label>
+     <input id="rcCheck" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" maxlength="4" placeholder="Zur Kontrolle: die letzten 4 Zeichen">
+     ${lkBtn('rcNext','Weiter')}`);
+  on('rcCopy', ()=>{ navigator.clipboard && navigator.clipboard.writeText(fmtCode(code)).then(()=>{ $('#rcCopy').textContent='Kopiert'; },()=>{}); });
+  on('rcNext', ()=>{
+    if (normCode($('#rcCheck').value)!==code.slice(-4)){ $('#lkErr').textContent='Die letzten 4 Zeichen stimmen nicht. Schau noch einmal auf den Code.'; return; }
+    setupFaceId();
+  });
+}
+async function setupFaceId(){
+  const avail = await passkeyAvailable();
+  if (!avail){ return setupFinish('none'); }
+  LK.set('<b>Face ID einrichten.</b> Damit öffnest du die App künftig mit einem Blick. Dein iPhone legt dafür einen Passkey an, der im iCloud-Schlüsselbund gesichert wird.',
+    lkBtn('fiGo','Face ID einrichten')+lkLink('fiSkip','Ohne Face ID weiter'));
+  on('fiGo', faceIdCreate);
+  on('fiSkip', ()=>setupFinish('none'));
+}
+async function faceIdCreate(){
+  $('#lkErr').textContent='';
+  const prfSalt = rnd(32);
+  let c;
+  try { c = await passkeyCreate(prfSalt); }
+  catch(e){ $('#lkErr').textContent='Face ID wurde nicht eingerichtet ('+(e&&e.name||'Fehler')+'). Du kannst es nochmal versuchen oder ohne Face ID weitermachen.'; return; }
+  if (c.prfFirst) return addPrfLock(c.id, prfSalt, c.prfFirst);
+  LK.set('<b>Fast fertig.</b> Bestätige Face ID noch einmal, damit dein Schlüssel daraus erzeugt werden kann.',
+    lkBtn('fiConfirm','Face ID bestätigen')+lkLink('fiSkip2','Überspringen'));
+  on('fiConfirm', async ()=>{
+    $('#lkErr').textContent='';
+    try {
+      const g = await passkeyGet(c.id, prfSalt);
+      if (g.prfFirst) return addPrfLock(c.id, prfSalt, g.prfFirst);
+      return addGateLock(c.id);
+    } catch(e){ $('#lkErr').textContent='Das hat nicht geklappt ('+(e&&e.name||'Fehler')+'). Versuch es nochmal.'; }
+  });
+  on('fiSkip2', ()=>addGateLock(c.id));
+}
+async function addPrfLock(credId, prfSalt, prfOut){
+  LOCKS.prf = {cred:credId, salt:b64(prfSalt), ...(await wrapWith(await kekFromPrf(prfOut), DEKRAW))};
+  delete LOCKS.gate; delete LOCKS.dev;
+  return SETUP ? setupFinish('prf') : afterLockChange('Face ID ist eingerichtet.');
+}
+async function addGateLock(credId){
+  const dk = await deviceKeyGet(true);
+  if (!dk){ return SETUP ? setupFinish('none') : afterLockChange('Face ID ließ sich auf diesem Gerät nicht einrichten.'); }
+  LOCKS.gate = {cred:credId}; LOCKS.dev = await wrapWith(dk, DEKRAW);
+  return SETUP ? setupFinish('gate') : afterLockChange('Face ID ist als Sperre eingerichtet.');
+}
+async function setupFinish(kind){
+  if (kind==='none'){ const dk=await deviceKeyGet(true); if (dk){ LOCKS.dev = await wrapWith(dk, DEKRAW); } }
+  KEY = await aesKey(DEKRAW);
+  S = normalize({}); S.settings.lastBackup = 0;
+  SETUP = null;
+  await saveNow(); openApp();
+  UI.notice = kind==='prf' ? 'Fertig. Ab jetzt öffnest du die App mit Face ID.'
+    : kind==='gate' ? 'Fertig. Face ID schützt die App.'
+    : 'Fertig. Die App öffnet sich auf diesem Gerät direkt.';
+  render();
+}
+async function afterLockChange(msg){ UI.fid=null; await saveNow(); UI.notice=msg; render(); }
+
+/* Entsperren */
+function showUnlock(v, why){
+  const hasFace = !!(v.locks && (v.locks.prf || v.locks.gate));
+  LK.set(why || (hasFace ? 'Entsperre mit Face ID.' : 'Gib deinen Wiederherstellungscode ein.'),
+    (hasFace ? lkBtn('ulFace','Mit Face ID entsperren') : '') +
+    `<div id="ulCodeBox" ${hasFace?'hidden':''} class="lkcol"><label class="sr" for="ulCode">Wiederherstellungscode</label><input id="ulCode" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX">${lkBtn('ulCodeGo','Mit Code öffnen')}</div>` +
+    (hasFace ? lkLink('ulCodeShow','Mit Wiederherstellungscode öffnen') : '') +
+    (PENDING ? lkLink('ulCancel','Abbrechen') : ''));
+  on('ulFace', ()=>unlockFace(v));
+  on('ulCodeShow', ()=>{ $('#ulCodeBox').hidden=false; $('#ulCodeShow').hidden=true; $('#ulCode').focus(); });
+  on('ulCodeGo', ()=>unlockCode(v));
+  on('ulCancel', ()=>{ PENDING=null; boot(); });
+  const ci=$('#ulCode'); if (ci) ci.addEventListener('keydown',e=>{ if(e.key==='Enter') unlockCode(v); });
+}
+async function finishUnlock(v, raw, data, note){
+  DEKRAW = raw; LOCKS = v.locks || {}; KEY = await aesKey(DEKRAW);
+  try { S = normalize(data); } catch(e){ S = data; }
+  if (LOCKS.gate || (!LOCKS.prf && !LOCKS.gate)){ const dk=await deviceKeyGet(true); if (dk) LOCKS.dev = await wrapWith(dk, DEKRAW); }
+  const wasPending = !!PENDING; PENDING=null;
+  await saveNow(); openApp();
+  if (note || wasPending){ UI.notice = note || 'Sicherung wiederhergestellt.'; render(); }
+}
+async function unlockFace(v){
+  $('#lkErr').textContent='';
+  try {
+    if (v.locks.prf){
+      const g = await passkeyGet(v.locks.prf.cred, ub64(v.locks.prf.salt));
+      if (!g.prfFirst) throw new Error('noprf');
+      const raw = await unwrapWith(await kekFromPrf(g.prfFirst), v.locks.prf);
+      const {data} = await openV3(raw, v); return finishUnlock(v, raw, data);
+    }
+    if (v.locks.gate){
+      await passkeyGet(v.locks.gate.cred, null);
+      const dk = await deviceKeyGet(false);
+      if (!dk || !v.locks.dev) throw new Error('nodev');
+      const raw = await unwrapWith(dk, v.locks.dev);
+      const {data} = await openV3(raw, v); return finishUnlock(v, raw, data);
+    }
+  } catch(e){
+    const n = e && (e.name||e.message);
+    $('#lkErr').textContent = n==='NotAllowedError' ? 'Face ID wurde abgebrochen. Tipp nochmal auf den Knopf.'
+      : 'Face ID hat hier nicht geklappt. Öffne die App mit deinem Wiederherstellungscode.';
+    $('#ulCodeBox').hidden=false; const s=$('#ulCodeShow'); if (s) s.hidden=true;
+  }
+}
+let codeFails=0;
+async function unlockCode(v){
+  $('#lkErr').textContent='';
+  const code=normCode($('#ulCode').value);
+  if (code.length!==24){ $('#lkErr').textContent='Der Code hat 24 Zeichen (ohne Bindestriche).'; return; }
+  if (codeFails>2) await sleep(Math.min(20000, 1000*2**(codeFails-3)));
+  try {
+    const r=v.locks.rec; const raw=await unwrapWith(await kekFromCode(code, r.salt, r.iter||150000), r);
+    const {data}=await openV3(raw, v); codeFails=0; return finishUnlock(v, raw, data);
+  } catch(e){ codeFails++; $('#lkErr').textContent='Der Code passt nicht zu diesen Daten.'; }
+}
+async function unlockDevice(v){
+  try {
+    const dk=await deviceKeyGet(false); if (!dk || !v.locks.dev) throw 0;
+    const raw=await unwrapWith(dk, v.locks.dev); const {data}=await openV3(raw, v); return finishUnlock(v, raw, data);
+  } catch(e){ showUnlock(v, 'Gib deinen Wiederherstellungscode ein, um die Daten auf diesem Gerät zu öffnen.'); }
+}
+
+/* Sicherung als Datei */
+async function readBackupFile(f){
+  if (!f) return;
+  $('#lkErr').textContent='';
+  try {
+    const txt=(await f.text()).trim(); const v=JSON.parse(txt);
+    if (!v || v.v!==3 || v.app!=='steuern' || !v.locks || !v.locks.rec) throw 0;
+    PENDING=v; showUnlock(v, 'Sicherung gefunden. Öffne sie mit Face ID oder dem Wiederherstellungscode, der zu dieser Sicherung gehört.');
+  } catch(e){ $('#lkErr').textContent='Diese Datei ist keine Sicherung dieser App.'; }
+}
+function saveSicherung(){
+  if (!CUR_VAULT){ UI.notice='Es gibt noch nichts zu sichern.'; render(); return; }
+  const name=`Steuern-Sicherung-${todayISO()}.json`;
+  shareOrDownload(new Blob([CUR_VAULT],{type:'application/json'}), name).then(ok=>{
+    if (!ok) return;
+    S.settings.lastBackup=Date.now(); scheduleSave();
+    UI.notice='Sicherung erstellt. Bewahre die Datei in der Dateien-App auf, am besten in iCloud Drive.'; render();
+  });
+}
+function backupBanner(){
+  if (ECHT || (R.leer && !S.belege.length)) return '';
+  const lb=num(S.settings.lastBackup||0), days=lb?Math.floor((Date.now()-lb)/86400000):null;
+  if (lb && days<7) return '';
+  return `<div class="note warn" style="margin:0 0 12px"><span>${lb ? `Deine letzte Sicherung ist ${days} Tage alt. Sichere deine Daten in der Dateien-App.` : 'Du hast noch keine Sicherung in Dateien. Ohne Sicherung sind die Daten weg, wenn das Gerät verloren geht.'}</span><button class="btn small" type="button" data-act="backupFile">Jetzt sichern</button></div>`;
+}
+
+$('#view').addEventListener('change', e=>{ if (e.target.id==='restoreIn' && e.target.files[0]) inAppRestore(e.target.files[0]); });
+async function inAppRestore(f){
+  try {
+    const v=JSON.parse((await f.text()).trim());
+    if (!v || v.v!==3 || v.app!=='steuern') throw new Error('Das ist keine Sicherung dieser App.');
+    try { const {data}=await openV3(DEKRAW, v); S=normalize(data); await saveNow(); UI.notice='Sicherung wiederhergestellt.'; render(); return; } catch(x){}
+    throw new Error('Diese Sicherung gehört zu einer anderen Einrichtung. Lösche unter „Alle Daten löschen“ die aktuellen Daten und stell sie beim Einrichten über „Sicherung wiederherstellen“ mit ihrem Code her.');
+  } catch(e){ melde(e.message||'Wiederherstellen fehlgeschlagen.',true); }
+}
+async function wipe(){
+  if (($('#wipeIn').value||'').trim().toUpperCase()!=='LÖSCHEN'){ $('#wipeIn').focus(); return; }
+  clearTimeout(saveTimer); saveTimer=null; await saving;
+  try { localStorage.removeItem(WEB_KEY); } catch(e){}
+  await idbDel('dev');
+  KEY=null; S=null; DEKRAW=null; LOCKS=null; CUR_VAULT=null; UI.tab='uebersicht'; UI.sub=null; stapel=[];
+  showWelcome('Alle Daten wurden von diesem Gerät gelöscht.');
+}
+
+/* Einstellungen: Face ID nachträglich, neuer Code */
+const WEBACT = {
+  setupFaceId(){ faceIdInApp(); },
+  newRecovery(){ newRecoveryInApp(); },
+  recDone(){ UI.newCode=null; render(); },
+  restoreOpen(){ const i=$('#restoreIn'); if (i) i.click(); },
+  async fidConfirm(){
+    const f=UI.fid; if(!f) return;
+    try { const g=await passkeyGet(f.id, f.salt); UI.fid=null; if (g.prfFirst) return addPrfLock(f.id, f.salt, g.prfFirst); return addGateLock(f.id); }
+    catch(e){ UI.fidErr='Das hat nicht geklappt ('+(e&&e.name||'Fehler')+').'; render(); }
+  },
+};
+async function faceIdInApp(){
+  UI.fidErr='';
+  const prfSalt=rnd(32);
+  try {
+    const c = await passkeyCreate(prfSalt);
+    if (c.prfFirst) return addPrfLock(c.id, prfSalt, c.prfFirst);
+    UI.fid = {id:c.id, salt:prfSalt}; render();
+  } catch(e){ UI.fidErr='Face ID wurde nicht eingerichtet ('+(e&&e.name||'Fehler')+').'; render(); }
+}
+async function newRecoveryInApp(){
+  const code=newRecoveryCode(), salt=b64(rnd(16)), iter=150000;
+  LOCKS.rec = {salt, iter, ...(await wrapWith(await kekFromCode(code,salt,iter), DEKRAW))};
+  await saveNow(); UI.newCode=code; render();
+}
+
+/* Öffnen der App */
+function openApp(){
+  $('#lock').hidden=true; $('#app').hidden=false;
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
+  render(); $('#view').scrollTop=0;
+}
+
+/* Sperren, wenn die App länger im Hintergrund war (nur mit Face ID) */
+document.addEventListener('visibilitychange',()=>{
+  if (document.hidden){ hiddenAt=Date.now(); if (saveTimer) saveNow(); return; }
+  if (S && LOCKS && (LOCKS.prf||LOCKS.gate) && hiddenAt && Date.now()-hiddenAt>60000){
+    const v = CUR_VAULT ? JSON.parse(CUR_VAULT) : null;
+    KEY=null; S=null; ECHT=null; DEKRAW=null; stapel=[]; UI.sub=null; UI.bf=null;
+    if (v) showUnlock(v,'Gesperrt. Entsperre mit Face ID.');
+  }
+});
+window.addEventListener('pagehide',()=>{ if (saveTimer) saveNow(); });
+
+/* ================= Start ================= */
+$('#view').addEventListener('input',onInput);
+$('#view').addEventListener('change',onInput);
+document.addEventListener('click',e=>{ if ($('#app').hidden||!S) return; onClick(e); });
+$('#backBtn').addEventListener('click',back);
+$('#verInfo').textContent='Version '+WEBVER;
+
+async function boot(){
+  if (!window.crypto || !crypto.subtle){ LK.set('Dieser Browser bietet keine sichere Verschlüsselung an. Öffne die App in Safari oder Chrome über ihre https-Adresse.'); return; }
+  try { localStorage.setItem('st.t','1'); localStorage.removeItem('st.t'); } catch(e){ LK.set('Speichern ist in diesem Modus nicht möglich (z. B. privates Surfen). Öffne die App in einem normalen Fenster.'); return; }
+  let v=null; try { const s=localStorage.getItem(WEB_KEY); v=s?JSON.parse(s):null; } catch(e){}
+  if (!v) return showWelcome();
+  CUR_VAULT = JSON.stringify(v);
+  if (v.locks && (v.locks.prf || v.locks.gate)) return showUnlock(v);
+  return unlockDevice(v);
+}
+boot();
+if ('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+})();
+</script>
+</body>
+</html>
