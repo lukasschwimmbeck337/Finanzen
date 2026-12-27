@@ -310,7 +310,7 @@ body::before{display:none}
 textarea.code{font-size:16px}
 .fgchk{cursor:pointer!important}.fgchk input{flex:none;width:22px;height:22px;accent-color:var(--accent);margin:0 4px 0 2px}
 .fgchk .t small,.fgrow .t small{white-space:normal}
-.fgrow{min-height:48px;padding-block:8px}.fgrow .t b{font-weight:500;font-size:15px}
+.fgrow{min-height:48px;padding-block:8px}.fgacct>input{flex:none;width:22px;height:22px;accent-color:var(--accent);margin:0 2px}.fgacct .fld{margin-bottom:3px}.fgacct .fld input{font:600 16px var(--font);padding:7px 10px}.fgrow .t b{font-weight:500;font-size:15px}
 </style>
 </head>
 <body>
@@ -803,7 +803,7 @@ function short(v){ const a=Math.abs(v); if(a>=1e6) return nfN1.format(v/1e6)+' M
 /* ================= Navigation ================= */
 const UI = {pinOk:false, pin:null, bkErr:'', notice:'', expMsg:'', tab:'uebersicht', sub:null, edit:null, back:null, zReal:false, zH:0, confirm:null, backup:'', importMsg:'', importErr:'', pwMsg:'', pwErr:'', anim:false, dir:'', scroll:{}};
 const TABS = [['uebersicht','Übersicht','home'],['budget','Budget','wallet'],['sparen','Sparen','piggy'],['vermoegen','Vermögen','pie'],['mehr','Mehr','grid']];
-const SUBS = {rendite:'Rendite', gehalt:'Gehalt', zins:'Zinseszins', miete:'Mietrechner', fg:'Finanzguru', export:'Exportieren', sicherheit:'Sicherheit & Daten'};
+const SUBS = {rendite:'Rendite', gehalt:'Gehalt', zins:'Zinseszins', miete:'Mietrechner', fg:'Kontoumsätze', export:'Exportieren', sicherheit:'Sicherheit & Daten'};
 const TABNAME = Object.fromEntries(TABS.map(t=>[t[0],t[1]]));
 
 function renderChrome(){
@@ -971,7 +971,7 @@ mehr(){
     <button class="tile full" type="button" data-sub="miete">${icBox('','var(--red)','house')}<span style="flex:1;min-width:0"><span class="k" style="display:block">Mietrechner${S.miete.notiz?`, ${esc(S.miete.notiz)}`:''}</span><span class="n">bis ${o('mMax')}<small> warm im Monat</small></span></span><span class="chev" style="color:var(--faint)">${svg('chev',16,2.2)}</span></button>
   </div>
   <div class="list">
-    ${li({go:'fg',icon:icBox('',SAVE,'table'),t:'Finanzguru-Import',s:'Werte aus deinem Finanzguru-Export übernehmen'})}
+    ${li({go:'fg',icon:icBox('',SAVE,'table'),t:'Kontoumsätze importieren',s:'CSV deiner Banken oder Finanzguru-Export'})}
     ${li({go:'export',icon:icBox('','var(--blue)','share'),t:'Exportieren',s:'Als PDF oder CSV für Excel'})}
     ${li({go:'sicherheit',icon:icBox('','var(--grey)','lock'),t:'Sicherheit &amp; Daten',s:'Backup, Import, Passwort, Auto-Sperre'})}
   </div>`;
@@ -1093,38 +1093,43 @@ fg(){
   let body = '';
   if (F.busy) body = `<div class="list stack"><p>Datei wird gelesen …</p></div>`;
   else if (F.err) body = alert('bad', esc(F.err), '<button class="btn small act" type="button" data-act="fgReset">Okay</button>');
-  else if (F.done) body = alert('info', `Übernommen: ${F.done.budget} Budget-Positionen${F.done.konten?` und ${F.done.konten} Kontostände`:''}. Lösch die Finanzguru-Datei jetzt von deinem Gerät, sie ist nicht verschlüsselt.`, UI.fgUndo ? '<button class="btn small act" type="button" data-act="fgUndo">Rückgängig</button>' : '');
+  else if (F.done) body = alert('info', `Übernommen: ${F.done.budget} Budget-Positionen${F.done.konten?` und ${F.done.konten} Kontostände`:''}. Lösch die Umsatz-Dateien jetzt aus der Dateien-App, sie sind nicht verschlüsselt.`, UI.fgUndo ? '<button class="btn small act" type="button" data-act="fgUndo">Rückgängig</button>' : '');
   if (F.res) {
     const r = F.res;
     body = `
-    <div class="list stack"><p><b>${esc(F.file||'Datei')}</b><br>${r.count} Buchungen gelesen. Durchschnitte aus ${r.months} ${r.months===1?'Monat':'Monaten'} (${esc(mlabel(r.from))} bis ${esc(mlabel(r.to))}), Umbuchungen zwischen deinen Konten zählen nicht mit.</p></div>
+    <div class="list">${r.files.map(f => `<div class="li static noicon fgrow"><span class="t"><b>${esc(f.name)}</b><small>${esc(f.kind)}, ${f.n} Buchungen</small></span></div>`).join('')}</div>
+    <p class="note-txt">Durchschnitte aus ${r.months} ${r.months===1?'vollen Monat':'vollen Monaten'} (${esc(mlabel(r.from))}${r.months>1?' bis '+esc(mlabel(r.to)):''}). Überträge zwischen deinen Konten zählen nicht mit.${r.saved>0?` Sparraten und Überträge, im Schnitt ${E(r.saved)} im Monat, zählen nicht als Ausgaben, die planst du unter Sparen.`:''}</p>
+    ${r.months<3?alert('warn','Die Dateien decken weniger als 3 volle Monate ab. Für verlässliche Durchschnitte exportiere am besten die letzten 12 Monate.'):''}
 
     <div class="sh"><h2>Einkommen</h2></div>
     <div class="list">${r.netto!=null ? chk('netto', 'Netto im Monat: '+E(r.netto), 'Durchschnitt aus '+esc(r.nettoSrc)+', '+r.nettoMonths+' Monate mit Eingang') : '<div class="empty">Kein regelmäßiges Einkommen erkannt. Trag es im Budget selbst ein.</div>'}</div>
 
     <div class="sh"><h2>Verträge</h2><span class="r"><small>letzter Betrag</small></span></div>
-    <div class="list">${r.contracts.length ? chk('vertraege', r.contracts.length+' Verträge als Budget-Positionen', 'Miete, Versicherungen, Abos und andere wiederkehrende Zahlungen') + rowsOf(r.contracts) : '<div class="empty">Keine Verträge in der Datei.</div>'}</div>
+    <div class="list">${r.contracts.length ? chk('vertraege', r.contracts.length+' Verträge als Budget-Positionen', 'Miete, Versicherungen, Abos und andere regelmäßige Zahlungen mit gleichem Betrag') + rowsOf(r.contracts) : '<div class="empty">Keine regelmäßigen Zahlungen erkannt.</div>'}</div>
 
     <div class="sh"><h2>Weitere Ausgaben</h2><span class="r"><small>Ø pro Monat</small></span></div>
     <div class="list">${r.variable.length ? chk('variable', 'Durchschnitt je Kategorie übernehmen', 'Alles ohne Vertrag, zum Beispiel Lebensmittel oder Freizeit') + rowsOf(r.variable) : '<div class="empty">Keine weiteren Ausgaben.</div>'}</div>
 
     <div class="sh"><h2>Kontostände</h2></div>
-    <div class="list">${r.accounts.length ? chk('konten', 'Ins Vermögen übernehmen', 'Bestehende Konten mit gleichem Namen werden aktualisiert') + r.accounts.map(a => `<div class="li static noicon fgrow"><span class="t"><b>${esc(a.name)}</b><small>Stand ${esc(a.d.toLocaleDateString('de-DE'))}</small></span><span class="v">${E(a.wert)}</span></div>`).join('') : '<div class="empty">Keine Kontostände in der Datei.</div>'}</div>
+    <div class="list">${r.accounts.length ? chk('konten', 'Ins Vermögen übernehmen', 'Den Namen kannst du hier ändern. Beim nächsten Import wird dasselbe Konto aktualisiert') + (F.opt.konten ? r.accounts.map((a,i) => `<div class="li static noicon fgrow fgacct"><input type="checkbox" data-fgacon="${i}" ${a.on?'checked':''} aria-label="Konto übernehmen"><span class="t"><span class="fld txt w3"><input type="text" data-fgacct="${i}" value="${esc(a.name)}" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Name des Kontos"></span><small>Stand ${esc(a.d.toLocaleDateString('de-DE'))}</small></span><span class="v">${E(a.wert)}</span></div>`).join('') : '') : '<div class="empty">Keine Kontostände in den Dateien.</div>'}</div>
+    ${r.noBalance.length ? `<p class="note-txt">Ohne Kontostand in der Datei: ${r.noBalance.map(esc).join(', ')}. Den Stand trägst du unter Vermögen selbst ein.</p>` : ''}
 
-    <div class="list">${chk('ersetzen', 'Bisherige Budget-Positionen ersetzen', F.opt.ersetzen ? 'Dein Budget besteht danach nur aus den Werten von Finanzguru' : 'Nur frühere Finanzguru-Positionen werden ersetzt, deine eigenen bleiben')}</div>
+    <div class="list">${chk('ersetzen', 'Bisherige Budget-Positionen ersetzen', F.opt.ersetzen ? 'Dein Budget besteht danach nur aus den importierten Werten' : 'Nur früher importierte Positionen werden ersetzt, deine eigenen bleiben')}</div>
     <button class="btn primary" type="button" data-act="fgApply">Übernehmen</button>
     <button class="btn" type="button" data-act="fgReset">Abbrechen</button>
     <p class="note-txt">Tipp: Speichere vorher eine Sicherung (Mehr, Sicherheit &amp; Daten). Direkt nach dem Import kannst du ihn auch rückgängig machen.</p>`;
   }
   return `
-  <div class="ph"><div><h1>Finanzguru</h1><div class="sub">Werte aus deinem Finanzguru-Export übernehmen</div></div></div>
+  <div class="ph"><div><h1>Kontoumsätze</h1><div class="sub">Budget und Kontostände aus deinen Buchungen</div></div></div>
   ${!F.res ? `<div class="list stack">
-    <p>1. In Finanzguru den <b>Excel-Export</b> deiner Buchungen erstellen (Funktion von Finanzguru Plus) und die Datei in der Dateien-App sichern.</p>
-    <p>2. Hier die Datei wählen. Die App liest sie nur auf diesem Gerät, nichts wird hochgeladen.</p>
-    <button class="btn primary" type="button" data-act="fgPick">Finanzguru-Datei wählen</button>
-    <input id="fgFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    <p><b>1. Umsätze bei deiner Bank exportieren.</b> Melde dich im Online-Banking an, öffne die Umsätze deines Kontos, wähle als Zeitraum die <b>letzten 12 Monate</b> und exportiere sie als <b>CSV</b> (bei manchen Banken „CSV-CAMT“ oder „Excel/CSV“). Speichere die Datei in der Dateien-App. In vielen Banking-Apps fehlt der Export, im Browser gibt es ihn fast immer.</p>
+    <p><b>2. Für jedes Konto wiederholen</b>, auch bei verschiedenen Banken.</p>
+    <p><b>3. Hier alle Dateien auf einmal wählen.</b> Die App liest sie nur auf diesem Gerät, nichts wird hochgeladen. Danach siehst du eine Vorschau und entscheidest, was übernommen wird.</p>
+    <button class="btn primary" type="button" data-act="fgPick">Dateien wählen</button>
+    <input id="fgFile" type="file" multiple accept=".csv,.txt,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
     ${S.settings.fgImport ? `<p>Letzter Import: ${esc(new Date(S.settings.fgImport).toLocaleDateString('de-DE'))}. Ein neuer Import ersetzt die damals übernommenen Werte.</p>` : ''}
-  </div>` : ''}
+  </div>
+  <p class="note-txt">Funktioniert mit den CSV-Exporten der meisten Banken, etwa Sparkasse, Volksbank, ING, DKB, comdirect oder N26, und auch mit dem Excel-Export von Finanzguru Plus.</p>` : ''}
   ${body}`;
 },
 
@@ -1536,7 +1541,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '16';
+const WEBVER = '17';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -1889,7 +1894,7 @@ document.addEventListener('visibilitychange',()=>{
 });
 window.addEventListener('pagehide',()=>{ if (saveTimer) saveNow(); });
 
-/* ================= Finanzguru-Import ================= */
+/* ================= Import von Kontoumsätzen (Bank-CSV oder Finanzguru) ================= */
 /* Liest den Excel-Export von Finanzguru ("Export_Alle_Buchungen", .xlsx) oder eine daraus gespeicherte CSV.
    Alles passiert auf dem Gerät: die Datei wird nicht hochgeladen. */
 
@@ -2010,6 +2015,7 @@ function fgColumns(header){
     excluded: find(/ausschliessen|ausgeschlossen/),
   };
 }
+const isFinanzguru = rows => rows.slice(0,20).some(r => r && r.some(c => /^analyse/.test(fgNorm(c))));
 function fgParse(rows){
   const hi = rows.findIndex(r => r && r.some(c => fgNorm(c) === 'buchungstag') && r.some(c => /^betrag/.test(fgNorm(c))));
   if (hi < 0) throw new Error('Das sieht nicht nach einem Finanzguru-Export aus: Die Spalten „Buchungstag“ und „Betrag“ fehlen.');
@@ -2028,6 +2034,209 @@ function fgParse(rows){
   return { rows: out, hasCat: C.cat >= 0, hasContract: C.contract >= 0 };
 }
 
+
+// --- Kontoumsätze aus der Bank (CSV) ---
+// Erkennt die Spalten am Namen, so passen die Exporte von Sparkasse, Volksbank, ING, DKB, comdirect, N26 und vielen anderen.
+const BLZ_NAMES = { '50010517':'ING', '12030000':'DKB', '20041111':'comdirect', '20041133':'comdirect', '10011001':'N26', '10010010':'Postbank', '76026000':'norisbank', '50020200':'Commerzbank',
+  '10050000':'Berliner Sparkasse', '70150000':'Stadtsparkasse München', '20050550':'Haspa', '37050198':'Sparkasse KölnBonn', '43060967':'GLS Bank', '10077777':'norisbank', '50070010':'Deutsche Bank', '50070024':'Deutsche Bank', '76030080':'Consorsbank', '10012345':'C24', '10017997':'Trade Republic', '20041177':'comdirect', '20040000':'Commerzbank', '60050101':'BW-Bank', '30060601':'apoBank', '25190001':'Hannoversche Volksbank' };
+function bankFromIban(iban){
+  const m = /^DE\d{2}(\d{8})/.exec(String(iban||'').replace(/\s/g,'').toUpperCase()); if (!m) return '';
+  const blz = m[1]; if (BLZ_NAMES[blz]) return BLZ_NAMES[blz];
+  const g = blz[3];   // 4. Stelle der Bankleitzahl = Bankengruppe
+  return g === '5' ? 'Sparkasse' : (g === '6' || g === '9') ? 'Volksbank' : g === '7' ? 'Deutsche Bank' : (g === '4' || g === '8') ? 'Commerzbank' : '';
+}
+const ibanOf = s => { const m = /\b([A-Z]{2}\d{2}(?:\s?[A-Z0-9]){12,30})\b/.exec(String(s||'').toUpperCase()); return m ? m[1].replace(/\s/g,'') : ''; };
+
+function bankColumns(header){
+  const H = header.map(fgNorm);
+  const pick = (...tests) => { for (const t of tests) { const i = H.findIndex(h => typeof t === 'string' ? h === t : t.test(h)); if (i >= 0) return i; } return -1; };
+  return {
+    date: pick('buchungstag','buchungsdatum','buchung','bookingdate','datum','date','wertstellung','valutadatum','valuta', /^wertstellung/),
+    amount: pick('betrag','betrageur','betragineur','umsatz','umsatzineur','amount','amounteur','amountineur', /^betrag(eur|in)/, /^umsatz/),
+    soll: pick('soll','sollineur','solleur','belastung'),
+    haben: pick('haben','habenineur','habeneur','gutschrift'),
+    sh: H.findIndex((h,i) => (h === 'sh' || h === 'sollhaben')),
+    who: pick('beguenstigterzahlungspflichtiger','auftraggeberempfaenger','namezahlungsbeteiligter','zahlungsbeteiligter','empfaengerauftraggeber','partnername','payee','name','gegenkonto','empfaenger','auftraggeber', /beguenstigter|zahlungsbeteiligt|auftraggeber|empfaenger/),
+    payer: pick('zahlungspflichtiger','zahlungspflichtigerin','zahlungspflichtiger'),
+    payee: pick('zahlungsempfaengerin','zahlungsempfaenger'),
+    purpose: pick('verwendungszweck','paymentreference','buchungsdetails','vorgang','beschreibung','description'),
+    text: pick('buchungstext','umsatztyp','umsatzart','type','transaktionstyp','vorgang'),
+    iban: pick('kontonummeriban','ibanzahlungsbeteiligter','iban','partneriban','gegeniban','kontonummer'),
+    balance: pick('saldonachbuchung','saldo','kontostand','balance'),
+    acct: pick('auftragskonto','ibanauftragskonto','accountiban'),
+    acctName: pick('bezeichnungauftragskonto','accountname','kontoname'),
+    mandate: pick('mandatsreferenz','glaeubigerid'),
+  };
+}
+function bankParse(rows, fileName){
+  // Kopfzeile suchen: die erste Zeile mit Datums- und Betragsspalte
+  let hi = -1, C = null;
+  for (let i = 0; i < Math.min(rows.length, 40); i++) {
+    const r = rows[i]; if (!r || r.length < 3) continue;
+    const c = bankColumns(r);
+    if (c.date >= 0 && (c.amount >= 0 || (c.soll >= 0 && c.haben >= 0))) { hi = i; C = c; break; }
+  }
+  if (hi < 0) throw new Error(`„${fileName}“ sieht nicht nach Kontoumsätzen aus. Es fehlen Spalten für Datum und Betrag. Exportiere die Umsätze in deinem Online-Banking als CSV.`);
+  // Angaben über der Tabelle (ING, DKB, comdirect): IBAN, Kontoname, Kontostand
+  const meta = rows.slice(0, hi).filter(r => r && r.length);
+  let iban = '', mName = '', bal = null, bank = '', owner = '';
+  for (const r of meta) {
+    const k = fgNorm(r[0]), v = r.slice(1).find(x => String(x||'').trim()) ?? '';
+    const all = r.join(' ');
+    if (!iban && ibanOf(all)) iban = ibanOf(all);
+    if (/^(kontoname|kontobezeichnung|konto)$/.test(k) && v && !ibanOf(v)) mName = String(v).trim();
+    if (/^(girokonto|tagesgeld|tagesgeldkonto|kreditkarte|visa|sparkonto|depot)/.test(k) && !mName) mName = String(r[0]).trim();
+    if (/^bank$/.test(k) && v) bank = String(v).trim();
+    if (/^(kunde|kontoinhaber|inhaber|name)$/.test(k) && v) owner = String(v).trim();
+    if (/saldo|kontostand|neuersaldo/.test(k)) { const nums = r.slice(1).map(fgNum).filter(isFinite); if (nums.length) { bal = { wert: nums[0] }; const dm = /(\d{1,2}\.\d{1,2}\.\d{2,4})/.exec(all); if (dm) bal.d = fgDate(dm[1]); } }
+  }
+  const get = (r,i) => i >= 0 ? (r[i] ?? '') : '';
+  const out = [], acctIbans = new Set();
+  let firstD = null, lastD = null, firstBal = NaN, lastBal = NaN, acctNameCol = '';
+  for (const r of rows.slice(hi+1)) {
+    if (!r || r.length < 3) continue;
+    const d = fgDate(get(r,C.date)); if (!d) continue;
+    let a;
+    if (C.amount >= 0) a = fgNum(get(r,C.amount));
+    else { const so = fgNum(get(r,C.soll)), ha = fgNum(get(r,C.haben)); a = (isFinite(ha) ? Math.abs(ha) : 0) - (isFinite(so) ? Math.abs(so) : 0); if (!isFinite(so) && !isFinite(ha)) a = NaN; }
+    if (!isFinite(a)) continue;
+    if (C.sh >= 0 && /^s/i.test(String(get(r,C.sh)).trim())) a = -Math.abs(a);
+    let who = String(get(r,C.who)||'').trim();
+    if (C.payer >= 0 || C.payee >= 0) who = String(a < 0 ? get(r,C.payee) : get(r,C.payer) || '').trim() || who;
+    const purpose = String(get(r,C.purpose)||'').trim(), text = String(get(r,C.text)||'').trim();
+    if (!who) { const m = /(?:auftraggeber|empfänger|empfaenger)\s*:\s*(.+?)(?:\s+(?:buchungstext|ref\.|kto|iban)\s*:|$)/i.exec(purpose + ' ' + text); if (m) who = m[1].trim(); }
+    const b = fgNum(get(r,C.balance));
+    const ai = ibanOf(get(r,C.acct)); if (ai) acctIbans.add(ai);
+    if (!acctNameCol && C.acctName >= 0) acctNameCol = String(get(r,C.acctName)).trim();
+    if (!firstD) { firstD = d; firstBal = b; } lastD = d; lastBal = b;
+    out.push({ d, a, bal: NaN, who, purpose, text, iban: ibanOf(get(r,C.iban)) || String(get(r,C.iban)||'').replace(/\s/g,'').toUpperCase(), mandate: !!String(get(r,C.mandate)||'').trim(), bank: true,
+      cat: '', sub: '', contract: '', turnus: '', transfer: false, excluded: false });
+  }
+  if (!out.length) throw new Error(`In „${fileName}“ wurden keine Buchungen gefunden.`);
+  if (!iban && acctIbans.size === 1) iban = [...acctIbans][0];
+  // Kontostand: Angabe über der Tabelle, sonst Saldo der neuesten Buchung
+  if (!bal && C.balance >= 0) {
+    const desc = firstD >= lastD;
+    const v = desc ? firstBal : lastBal;
+    if (isFinite(v)) bal = { wert: v, d: desc ? firstD : lastD };
+  }
+  if (bal && !bal.d) bal.d = out.reduce((m,r) => r.d > m ? r.d : m, out[0].d);
+  bank = bank || bankFromIban(iban);
+  const nm0 = mName || acctNameCol;
+  const base = nm0 ? (bank && !nm0.toLowerCase().includes(bank.toLowerCase()) ? bank + ' ' + nm0 : nm0) : (bank || String(fileName).replace(/\.[^.]+$/,''));
+  const name = iban ? `${base}${base.includes(iban.slice(-4)) ? '' : ' ··' + iban.slice(-4)}` : base;
+  const key = iban ? 'iban:' + iban : 'datei:' + fgNorm(fileName);
+  out.forEach(r => r.acct = key);
+  const own = new Set(acctIbans); if (iban) own.add(iban);
+  return { rows: out, key, name, balance: bal, bank: bank || 'Bank-CSV', ownIbans: own, owner };
+}
+
+// Kategorien nach Empfänger und Verwendungszweck. g: 0 Fixkosten, 1 Freizeit, 2 Sonstiges
+const BANK_SAVE = /trade\s*republic|scalable|sparplan|wertpapier|depot|wertp\.|\betf\b|fonds|bausparkasse|bauspar|\blbs\b|schwaebisch hall|schwäbisch hall|wuestenrot|wüstenrot|tagesgeld|festgeld|\bsparen\b|sparkonto|riester|ruerup|rürup|altersvorsorge|\bbav\b/i;
+const BANK_OWN = /umbuchung|uebertrag|übertrag|eigenes konto|eigene konto|kontouebertrag|kontoübertrag|kreditkartenabrechnung|kreditkarte abrechnung|ausgleich kreditkarte|visa.*abrechnung|abrechnung.*kreditkarte/i;
+const BANK_INC = /gehalt|lohn|bezuege|bezüge|besoldung|entgelt(?!.*konto)|verguetung|vergütung|ausbildungsverg|gehalt\/rente|lohn\/gehalt|rente\b|pension/i;
+const BANK_CATS = [
+  ['Wohnen', 0, /miete|kaltmiete|warmmiete|nebenkosten|hausverwaltung|wohnungs|wohnbau|hausgeld|wohnen|vermiet/i],
+  ['Energie', 0, /stadtwerke|strom|\bgas\b|energie|e\.on|\beon\b|vattenfall|enbw|\brwe\b|octopus|tibber|lichtblick|naturstrom|yello|eprimo|polarstern|\bewe\b|mainova|\bswm\b/i],
+  ['Rundfunk', 0, /rundfunk|beitragsservice|ard zdf/i],
+  ['Versicherungen', 0, /versicher|allianz|\bhuk\b|huk-coburg|\baxa\b|\bergo\b|debeka|signal iduna|generali|\bdevk\b|\blvm\b|provinzial|gothaer|r\+v|\bwgv\b|cosmosdirekt|barmenia|\bhdi\b|zurich|haftpflicht|hanse ?merkur|continentale|alte leipziger|wuerttembergische|württembergische/i],
+  ['Internet & Telefon', 0, /telekom|vodafone|\bo2\b|telefonica|1&1|1und1|congstar|freenet|drillisch|fraenk|aldi talk|pyur|mobilfunk|internet|glasfaser|deutsche glasfaser|kabel deutschland|winsim|blau\.de|klarmobil|mobilcom|netcologne|m-net/i],
+  ['Kredit', 0, /kredit(?!karte)|darlehen|ratenzahlung|finanzierung|santander consumer|tilgung/i],
+  ['Steuern & Gebühren', 0, /finanzamt|steuer|bundeskasse|stadtkasse|gemeindekasse|kontofuehrung|kontoführung|entgelt.*konto|abschluss|gebuehr|gebühr|rechnungsabschluss/i],
+  ['Lebensmittel', 0, /rewe|edeka|\baldi\b|aldi (sued|süd|nord)|\blidl\b|kaufland|netto marken|netto filiale|\bnetto\b|\bpenny\b|\bnorma\b|globus|\breal\b|tegut|denns|alnatura|bio company|\bhit\b|marktkauf|famila|nahkauf|combi|baeckerei|bäckerei|metzgerei|backwerk|wasgau|feneberg|v-markt|e center|e-center|supermarkt|lebensmittel/i],
+  ['Drogerie', 0, /\bdm\b|dm-drogerie|dm drogerie|rossmann|mueller|müller|budni|drogerie/i],
+  ['Gesundheit', 0, /apotheke|arzt|aerzt|ärzt|zahnarzt|praxis|klinik|physio|optik|fielmann|krankenkasse|labor|therapie|medizin/i],
+  ['Kinder & Bildung', 0, /kita|kindergarten|schule|hort|kinderbetreuung|studium|semesterbeitrag|universitaet|universität|hochschule|volkshochschule|nachhilfe/i],
+  ['Mobilität', 1, /\baral\b|\bshell\b|\besso\b|\bjet\b|\btotal\b|totalenergies|\bavia\b|tankstelle|\bstar\b tank|\bomv\b|agip|deutsche bahn|db vertrieb|\bdb\b|bahn|\bmvg\b|\bbvg\b|\bhvv\b|\bvvs\b|\brmv\b|\bvrr\b|\bkvb\b|deutschlandticket|d-ticket|flixbus|\buber\b|\bbolt\b|free ?now|sixt|share now|\bmiles\b|\btier\b|\blime\b|parkhaus|parken|easypark|parkster|kfz|\batu\b|a\.t\.u|werkstatt|\btuev\b|\btüv\b|dekra|adac|autohaus|car ?wash|waschstrasse|waschstraße|ladestation|enbw mobility|ionity|tesla/i],
+  ['Restaurants & Lieferdienste', 1, /restaurant|lieferando|\bwolt\b|uber ?eats|mcdonald|burger king|starbucks|\bcafe\b|café|pizza|doener|döner|kebab|sushi|gastro|subway|vapiano|kfc|dean ?& ?david|bistro|imbiss|trattoria|ristorante|biergarten|kantine|mensa|\bbar\b|\bpub\b/i],
+  ['Streaming & Abos', 1, /netflix|spotify|disney|prime video|amazon prime|primevideo|\bdazn\b|\bsky\b|apple\.com|apple music|icloud|itunes|google play|youtube|audible|\bwow\b|\bjoyn\b|rtl\+|paramount|crunchyroll|openai|chatgpt|microsoft|xbox|playstation|nintendo|steam|zeitung|\babo\b|abonnement|patreon|twitch/i],
+  ['Fitness & Sport', 1, /fitness|mcfit|john reed|clever ?fit|fitx|urban ?sports|\bgym\b|sportverein|sport ?studio|kletter|bouldern|schwimmbad|\bbad\b|eversports|egym|wellpass|sport/i],
+  ['Vereine & Spenden', 2, /\be\.?\s?v\.?\b|verein|spende|unicef|caritas|diakonie|aerzte ohne|ärzte ohne|sos-kinderdorf|greenpeace|wwf|misereor|brot fuer|brot für|amnesty|gewerkschaft|mitgliedsbeitrag/i],
+  ['Reisen', 1, /booking\.com|airbnb|lufthansa|ryanair|eurowings|easyjet|condor|\btui\b|hotel|hostel|expedia|ferienwohnung|ferienhaus|check24 reise|holidaycheck|\bfewo\b|flug/i],
+  ['Friseur & Pflege', 1, /friseur|frisör|frisoer|barber|haarschnitt|kosmetik|douglas|nagelstudio|beauty|parfum/i],
+  ['Kleidung', 1, /zalando|h&m|\bh & m\b|\bzara\b|primark|c&a|tk ?maxx|about ?you|snipes|deichmann|peek|bershka|uniqlo|\bnike\b|adidas|puma|kleidung|schuh|\bmode\b/i],
+  ['Elektronik', 1, /media ?markt|saturn|cyberport|notebooksbilliger|\bapple store\b|alternate|conrad|gravis|mindfactory|elektronik/i],
+  ['Einrichtung & Baumarkt', 1, /\bikea\b|\bobi\b|hornbach|bauhaus|toom|hagebau|baumarkt|xxxlutz|hoeffner|höffner|poco|\bdepot\b|jysk|moebel|möbel|home24|westwing/i],
+  ['Shopping', 1, /amazon|amzn|\botto\b|ebay|thalia|hugendubel|tchibo|galeria|kaufhof|karstadt|decathlon|\baction\b|\btedi\b|woolworth|shein|temu|etsy|zalando lounge|vinted|kleinanzeigen/i],
+  ['Freizeit & Kultur', 1, /kino|cinemaxx|\buci\b|cineplex|theater|konzert|eventim|ticketmaster|museum|zoo|freizeitpark|bowling|\bclub\b|festival|reservix/i],
+  ['Haustier', 1, /fressnapf|zooplus|tierarzt|tierklinik|futterhaus|tiernahrung|hund|katze/i],
+  ['Bargeld', 2, /bargeld|geldautomat|\bgaa\b|auszahlung|cash|\batm\b|barauszahlung|ec-?automat/i],
+];
+const BANK_NOCONTRACT = /^(Lebensmittel|Drogerie|Restaurants & Lieferdienste|Bargeld|Shopping|Kleidung|Elektronik|Einrichtung & Baumarkt|Mobilität|Reisen|Freizeit & Kultur|Gesundheit|Sonstige Ausgaben)$/;
+const BANK_CONTRACT_OK = /^(Mobilität)$/;   // Ausnahmen mit festen Beträgen (z. B. Deutschlandticket) werden unten über die Betragsgleichheit erkannt
+
+function bankCategory(r){
+  const t = `${r.who} ${r.purpose} ${r.text}`;
+  for (const [name, g, re] of BANK_CATS) if (re.test(t)) return { cat: name, g };
+  if (/paypal|klarna|apple pay|google pay/i.test(r.who)) return { cat: 'Online-Zahlungen', g: 2 };
+  if (/lastschrift|dauerauftrag/i.test(r.text)) return { cat: 'Sonstige Lastschriften', g: 2 };
+  return { cat: 'Sonstige Ausgaben', g: 2 };
+}
+const LEGAL = /\b(gmbh|ag|se|kg|co|ohg|ug|mbh|e\.?k|ltd|limited|inc|sarl|s\.?a\.?r\.?l\.?|s\.?a\.?|bv|b\.v\.|europe|deutschland|germany|services|payments|ev|e\.v)\b\.?/gi;
+function payeeName(r){
+  let s = r.who;
+  if (!s || /paypal|klarna/i.test(s)) {
+    const m = /(?:ihr einkauf bei|einkauf bei|purchase at|bei)\s+([^,.;/]+)/i.exec(r.purpose);
+    s = m ? m[1] : (s || r.purpose.split(/\s{2,}|,|\//)[0] || r.text || 'Unbekannt');
+  }
+  s = s.replace(/\d{4,}/g,' ').replace(LEGAL,' ').replace(/[*_]+/g,' ').replace(/\s{2,}/g,' ').trim();
+  s = s.replace(/[\s,]+(b\.\s?v\.?|s\.\s?a\.?|n\.\s?v\.?|e\.\s?v\.?|ab|as)$/i,'').trim();
+  if (s.length > 32) s = s.slice(0, 32).replace(/\s+\S*$/, '');
+  s = s.replace(/[\s\-–,.;:/&+]+$/,'');
+  if (s === s.toUpperCase() && /[A-ZÄÖÜ]{4}/.test(s)) s = s.toLowerCase().replace(/(^|[\s\-/&.])(\p{L})/gu, (m,a,b) => a + b.toUpperCase());
+  return s || 'Unbekannt';
+}
+const payeeKey = r => fgNorm(payeeName(r)).replace(/\d+/g,'').slice(0, 24) || 'x';
+
+function bankEnrich(rows, ownIbans, owners){
+  owners = owners || new Set();
+  const day = 86400000;
+  for (const r of rows) {
+    if (!r.bank) continue;
+    const t = `${r.who} ${r.purpose} ${r.text}`;
+    if ((r.iban && ownIbans.has(r.iban)) || (r.who && owners.has(fgNorm(r.who)))) r.transfer = true;
+    else if (BANK_OWN.test(t)) r.transfer = true;
+    else if (r.a < 0 && BANK_SAVE.test(t)) { r.transfer = true; r.saving = true; }
+    if (r.a > 0) { r.cat = BANK_INC.test(t) ? 'Einkommen' : 'Sonstige Einnahmen'; continue; }
+    const c = bankCategory(r); r.cat = c.cat; r.g = c.g;
+  }
+  // Verträge: gleicher Empfänger, ähnlicher Betrag, regelmäßiger Abstand
+  const groups = {};
+  rows.filter(r => r.bank && r.a < 0 && !r.transfer).forEach(r => { const k = payeeKey(r); (groups[k] = groups[k] || []).push(r); });
+  for (const list of Object.values(groups)) {
+    list.sort((x,y) => x.d - y.d);
+    // nach Betrag bündeln (bis 10 % oder 3 € Unterschied)
+    const clusters = [];
+    for (const r of list) {
+      const v = -r.a; let c = clusters.find(c => Math.abs(c.ref - v) <= Math.max(3, c.ref * 0.10));
+      if (!c) clusters.push(c = { ref: v, rows: [] });
+      c.rows.push(r);
+    }
+    for (const c of clusters) {
+      const rs = c.rows; if (rs.length < 2) continue;
+      // eine Zahlung pro Zeitraum
+      const gaps = []; for (let i = 1; i < rs.length; i++) gaps.push((rs[i].d - rs[i-1].d) / day);
+      gaps.sort((a,b) => a-b); const med = gaps[Math.floor(gaps.length/2)];
+      let freq = null, need = 2;
+      if (med >= 26 && med <= 35) { freq = 'Monatlich'; need = 3; }
+      else if (med >= 80 && med <= 100) freq = 'Vierteljährlich';
+      else if (med >= 170 && med <= 200) freq = 'Halbjährlich';
+      else if (med >= 340 && med <= 390) freq = 'Jährlich';
+      if (!freq) continue;
+      const span = (rs[rs.length-1].d - rs[0].d) / day;
+      if (rs.length < need && !(freq === 'Monatlich' && rs.length === 2 && span <= 35 && rs[0].mandate)) continue;
+      const amts = rs.map(r => -r.a), mn = Math.min(...amts), mx = Math.max(...amts);
+      const stable = mx - mn <= Math.max(1, mx * 0.03);
+      const cat = rs[rs.length-1].cat;
+      // Einkäufe im Supermarkt usw. sind keine Verträge, auch wenn sie regelmäßig sind
+      if (BANK_NOCONTRACT.test(cat) && !(stable && (rs.some(r => r.mandate) || freq !== 'Monatlich' || BANK_CONTRACT_OK.test(cat)))) continue;
+      if (!stable && !rs.some(r => r.mandate) && !/dauerauftrag|lastschrift/i.test(rs.map(r=>r.text).join(' '))) continue;
+      const name = payeeName(rs[rs.length-1]);
+      rs.forEach(r => { r.contract = name; r.turnus = freq; });
+    }
+  }
+}
+
 // --- Auswerten: was kommt in die App? ---
 const FG_FREQ = t => { t = fgNorm(t);
   if (/woech/.test(t)) return 'Wöchentlich'; if (/viertel|quartal/.test(t)) return 'Vierteljährlich';
@@ -2043,10 +2252,12 @@ function fgAnalyse(parsed){
   const last = rows[rows.length-1].d;
   const mk = d => d.getUTCFullYear()*12 + d.getUTCMonth();
   // Zeitraum: die letzten 12 vollständigen Monate (der laufende Monat zählt nicht)
-  const endM = mk(last) - 1, startM = Math.max(mk(rows[0].d), endM - 11);
+  const first = rows[0].d, firstM = mk(first) + (first.getUTCDate() > 5 ? 1 : 0);
+  const endM = mk(last) - 1, startM = Math.min(endM, Math.max(firstM, endM - 11));
   const inWin = rows.filter(r => mk(r.d) >= startM && mk(r.d) <= endM && !r.transfer);
   const months = Math.max(1, endM - startM + 1);
   const res = { from: startM, to: endM, months, count: rows.length, lastDate: last };
+  res.saved = Math.round(rows.filter(r => mk(r.d) >= startM && mk(r.d) <= endM && r.transfer && r.a < 0).reduce((s,r)=>s-r.a,0) / months * 100) / 100;
   // 1) Nettoeinkommen
   const incRe = /einkommen|gehalt|lohn|bezüge|bezuege|besoldung|ausbildungsvergütung|vergütung/i;
   let inc = inWin.filter(r => r.a > 0 && !r.excluded && (incRe.test(r.cat) || incRe.test(r.sub) || incRe.test(r.contract)));
@@ -2063,21 +2274,28 @@ function fgAnalyse(parsed){
   const recent = mk(last) - 13;
   const contracts = {};
   rows.filter(r => r.contract && r.a < 0 && !r.transfer).forEach(r => { contracts[r.contract] = contracts[r.contract] || []; contracts[r.contract].push(r); });
-  res.contracts = Object.entries(contracts).filter(([,list]) => mk(list[list.length-1].d) >= recent).map(([name, list]) => {
+  const catG = {}; rows.forEach(r => { if (r.g != null && r.cat) catG[r.cat] = r.g; });
+  const grp = (cat, name) => catG[cat] != null ? catG[cat] : fgGroup(cat + ' ' + name);
+  const FDAYS = { 'Wöchentlich': 7, 'Monatlich': 31, 'Vierteljährlich': 92, 'Halbjährlich': 183, 'Jährlich': 366 };
+  res.contracts = Object.entries(contracts).filter(([,list]) => { const lb = list[list.length-1]; return mk(lb.d) >= recent && (last - lb.d) / 86400000 <= FDAYS[FG_FREQ(lb.turnus)] * 1.6 + 10; }).map(([name, list]) => {
     const lastB = list[list.length-1], freq = FG_FREQ(lastB.turnus);
     const cats = {}; list.forEach(r => { cats[r.cat] = (cats[r.cat]||0)+1; });
     const cat = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0][0];
-    return { name, betrag: Math.round(Math.abs(lastB.a)*100)/100, freq, cat, g: fgGroup(cat + ' ' + name) };
+    return { name, betrag: Math.round(Math.abs(lastB.a)*100)/100, freq, cat, g: grp(cat, name) };
   }).sort((a,b) => a.g - b.g || b.betrag - a.betrag);
   // 3) Übrige Ausgaben ohne Vertrag: Durchschnitt pro Monat je Kategorie
   const varCat = {};
   inWin.filter(r => r.a < 0 && !r.contract && !r.excluded).forEach(r => { const k = r.cat || 'Sonstige Ausgaben'; varCat[k] = (varCat[k]||0) + (-r.a); });
-  res.variable = Object.entries(varCat).map(([cat, sum]) => ({ name: cat, betrag: Math.round(sum / months * 100) / 100, freq: 'Monatlich', cat, g: fgGroup(cat) }))
+  res.variable = Object.entries(varCat).map(([cat, sum]) => ({ name: cat, betrag: Math.round(sum / months * 100) / 100, freq: 'Monatlich', cat, g: grp(cat, '') }))
     .filter(x => x.betrag >= 5).sort((a,b) => a.g - b.g || b.betrag - a.betrag);
   // 4) Kontostände (letzter bekannter Stand je Konto)
   const acc = {};
-  rows.forEach(r => { if (isFinite(r.bal)) acc[r.acct] = { wert: Math.round(r.bal*100)/100, d: r.d }; });
-  res.accounts = Object.entries(acc).map(([name, v]) => ({ name, wert: v.wert, d: v.d }));
+  rows.forEach(r => { if (isFinite(r.bal) && !(parsed.balances && parsed.balances[r.acct])) acc[r.acct] = { wert: Math.round(r.bal*100)/100, d: r.d }; });
+  if (parsed.balances) for (const [k,v] of Object.entries(parsed.balances)) if (v && isFinite(v.wert)) acc[k] = { wert: Math.round(v.wert*100)/100, d: v.d || last };
+  const names = parsed.acctNames || {};
+  res.accounts = Object.entries(acc).map(([key, v]) => ({ key, name: names[key] || key, wert: v.wert, d: v.d }));
+  res.noBalance = (parsed.accts || []).filter(k => !acc[k]).map(k => names[k] || k);
+  res.files = parsed.files || [];
   return res;
 }
 
@@ -2085,7 +2303,7 @@ function fgAnalyse(parsed){
 function fgApply(res, opt){
   UI.fgUndo = JSON.stringify(S);
   const n = { budget: 0, konten: 0 };
-  if (opt.netto && res.netto != null) { S.netto.betrag = res.netto; S.netto.label = 'Netto (Finanzguru)'; }
+  if (opt.netto && res.netto != null) { S.netto.betrag = res.netto; S.netto.label = 'Netto (aus Kontoumsätzen)'; }
   if (opt.vertraege || opt.variable) {
     S.budget.forEach(g => { g.items = g.items.filter(it => opt.ersetzen ? false : it.src !== 'fg'); });
     const add = list => list.forEach(x => { S.budget[Math.min(x.g, S.budget.length-1)].items.push({ id: uid(), name: x.name, betrag: x.betrag, freq: x.freq, src: 'fg' }); n.budget++; });
@@ -2096,9 +2314,12 @@ function fgApply(res, opt){
     let gi = S.vermoegen.groups.findIndex(g => /liquid/i.test(g.name)); if (gi < 0) gi = 0;
     res.accounts.forEach(a => {
       let hit = null;
-      S.vermoegen.groups.forEach(g => g.items.forEach(it => { if (it.fg === a.name || (!hit && fgNorm(it.name) === fgNorm(a.name))) hit = it; }));
-      if (hit) { hit.wert = a.wert; hit.fg = a.name; }
-      else S.vermoegen.groups[gi].items.push({ id: uid(), name: a.name, wert: a.wert, ziel: '', fg: a.name });
+      if (!a.on) return;
+      S.vermoegen.groups.forEach(g => g.items.forEach(it => { if (it.fg === a.key) hit = it; }));
+      if (!hit) S.vermoegen.groups.forEach(g => g.items.forEach(it => { if (!hit && fgNorm(it.name) === fgNorm(a.name)) hit = it; }));
+      const nm = String(a.name||'').trim() || 'Konto';
+      if (hit) { hit.wert = a.wert; hit.fg = a.key; hit.name = nm; }
+      else S.vermoegen.groups[gi].items.push({ id: uid(), name: nm, wert: a.wert, ziel: '', fg: a.key });
       n.konten++;
     });
   }
@@ -2106,18 +2327,48 @@ function fgApply(res, opt){
   scheduleSave();
   return n;
 }
-async function fgReadFile(f){
+function decodeText(buf){
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf); }
+  catch(e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+async function fgReadFiles(files){
+  files = Array.from(files || []); if (!files.length) return;
   UI.fg = { busy: true }; render();
   try {
-    const buf = await f.arrayBuffer();
-    const isZip = new Uint8Array(buf.slice(0,2))[0] === 0x50 && new Uint8Array(buf.slice(0,2))[1] === 0x4b;
-    const rows = isZip ? await readXlsxRows(buf) : readCsvRows(new TextDecoder().decode(buf));
-    const res = fgAnalyse(fgParse(rows));
-    UI.fg = { res, opt: { netto: res.netto != null, vertraege: res.contracts.length > 0, variable: res.variable.length > 0, konten: res.accounts.length > 0, ersetzen: true }, file: f.name };
-  } catch(e) { UI.fg = { err: e && e.message || 'Die Datei konnte nicht gelesen werden.' }; }
+    const all = { rows: [], balances: {}, acctNames: {}, accts: [], files: [], ownIbans: new Set(), owners: new Set() };
+    let fgFormat = false;
+    const tables = [];
+    for (const f of files) {
+      const buf = await f.arrayBuffer(), h = new Uint8Array(buf.slice(0,2));
+      const rows = (h[0] === 0x50 && h[1] === 0x4b) ? await readXlsxRows(buf) : readCsvRows(decodeText(buf));
+      tables.push({ f, rows });
+    }
+    for (const { f, rows } of tables) {
+      if (isFinanzguru(rows)) { const p = fgParse(rows); fgFormat = true; all.rows.push(...p.rows); all.files.push({ name: f.name, kind: 'Finanzguru', n: p.rows.length }); p.rows.forEach(r => { if (!all.accts.includes(r.acct)) all.accts.push(r.acct); }); continue; }
+      const p = bankParse(rows, f.name);
+      all.rows.push(...p.rows); all.files.push({ name: f.name, kind: p.bank, n: p.rows.length });
+      if (!all.accts.includes(p.key)) all.accts.push(p.key);
+      all.acctNames[p.key] = p.name; if (p.balance) all.balances[p.key] = p.balance;
+      p.ownIbans.forEach(x => all.ownIbans.add(x)); if (p.owner) all.owners.add(fgNorm(p.owner));
+    }
+    if (!all.rows.length) throw new Error('In den Dateien wurden keine Buchungen gefunden.');
+    // gleiche Buchung doppelt (z. B. Datei zweimal gewählt)
+    const seen = new Set(); all.rows = all.rows.filter(r => { const k = [r.acct, +r.d, r.a, r.who, r.text||''].join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
+    if (!fgFormat || all.rows.some(r => r.bank)) bankEnrich(all.rows, all.ownIbans, all.owners);
+    const res = fgAnalyse(all);
+    res.accounts.forEach(a => a.on = true);
+    UI.fg = { res, opt: { netto: res.netto != null, vertraege: res.contracts.length > 0, variable: res.variable.length > 0, konten: res.accounts.length > 0, ersetzen: true }, file: files.map(f=>f.name).join(', ') };
+  } catch(e) { console.error(e); UI.fg = { err: e && e.message || 'Die Datei konnte nicht gelesen werden.' }; }
   render();
 }
-$('#view').addEventListener('change', e => { if (e.target.id === 'fgFile' && e.target.files[0]) fgReadFile(e.target.files[0]); if (e.target.dataset && e.target.dataset.fgopt) { UI.fg.opt[e.target.dataset.fgopt] = e.target.checked; render(); } });
+$('#view').addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'fgFile' && t.files.length) { fgReadFiles(t.files); return; }
+  if (!UI.fg || !UI.fg.res) return;
+  if (t.dataset.fgopt) { UI.fg.opt[t.dataset.fgopt] = t.checked; render(); }
+  if (t.dataset.fgacon) { UI.fg.res.accounts[+t.dataset.fgacon].on = t.checked; }
+});
+$('#view').addEventListener('input', e => { const t = e.target; if (t.dataset && t.dataset.fgacct && UI.fg && UI.fg.res) UI.fg.res.accounts[+t.dataset.fgacct].name = t.value; });
 Object.assign(ACT, {
   fgPick(){ const i = $('#fgFile'); if (i) i.click(); },
   fgApply(){ const f = UI.fg; if (!f || !f.res) return; const n = fgApply(f.res, f.opt); UI.fg = { done: n }; render(); },
