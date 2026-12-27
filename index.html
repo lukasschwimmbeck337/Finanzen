@@ -520,6 +520,15 @@ function normalize(d){
   out.vermoegen.groups.forEach(g=>{ g.id=g.id||uid(); if(g.ziel===undefined) g.ziel=''; g.items=(g.items||[]).map(i=>Object.assign({id:uid(),name:'',wert:0,ziel:''},i)); });
   out.rendite.rows = (out.rendite.rows||[]).map(r=>Object.assign({id:uid(),name:'',rendite:0,kosten:0,ref:''},r));
   out.gehalt = out.gehalt.map(g=>Object.assign({id:uid(),name:'',stunden:40,brutto:0,netto:0},g));
+  // Einmalig: Position „Einzelaktien“ in der Aktien-Gruppe ergänzen (lässt sich danach löschen)
+  if (!out.settings.migEinzel){
+    out.settings.migEinzel = 1;
+    const ag = out.vermoegen.groups.find(g=>/aktie/i.test(g.name||''));
+    if (ag && !ag.items.some(i=>/einzel/i.test(i.name||''))){
+      const it = {id:uid(),name:'Einzelaktien',wert:0,ziel:''}; ag.items.push(it);
+      out.rendite.rows.push({id:uid(),name:'Einzelaktien',rendite:0.07,kosten:0,ref:it.id});
+    }
+  }
   return out;
 }
 
@@ -1554,7 +1563,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '18';
+const WEBVER = '19';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
