@@ -308,6 +308,9 @@ body::before{display:none}
 .lock{position:fixed;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;display:flex;flex-direction:column;padding-top:calc(32px + env(safe-area-inset-top,0px));padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}
 .lock-inner{margin:auto}
 textarea.code{font-size:16px}
+.fgchk{cursor:pointer!important}.fgchk input{flex:none;width:22px;height:22px;accent-color:var(--accent);margin:0 4px 0 2px}
+.fgchk .t small,.fgrow .t small{white-space:normal}
+.fgrow{min-height:48px;padding-block:8px}.fgrow .t b{font-weight:500;font-size:15px}
 </style>
 </head>
 <body>
@@ -800,7 +803,7 @@ function short(v){ const a=Math.abs(v); if(a>=1e6) return nfN1.format(v/1e6)+' M
 /* ================= Navigation ================= */
 const UI = {pinOk:false, pin:null, bkErr:'', notice:'', expMsg:'', tab:'uebersicht', sub:null, edit:null, back:null, zReal:false, zH:0, confirm:null, backup:'', importMsg:'', importErr:'', pwMsg:'', pwErr:'', anim:false, dir:'', scroll:{}};
 const TABS = [['uebersicht','Übersicht','home'],['budget','Budget','wallet'],['sparen','Sparen','piggy'],['vermoegen','Vermögen','pie'],['mehr','Mehr','grid']];
-const SUBS = {rendite:'Rendite', gehalt:'Gehalt', zins:'Zinseszins', miete:'Mietrechner', export:'Exportieren', sicherheit:'Sicherheit & Daten'};
+const SUBS = {rendite:'Rendite', gehalt:'Gehalt', zins:'Zinseszins', miete:'Mietrechner', fg:'Finanzguru', export:'Exportieren', sicherheit:'Sicherheit & Daten'};
 const TABNAME = Object.fromEntries(TABS.map(t=>[t[0],t[1]]));
 
 function renderChrome(){
@@ -968,6 +971,7 @@ mehr(){
     <button class="tile full" type="button" data-sub="miete">${icBox('','var(--red)','house')}<span style="flex:1;min-width:0"><span class="k" style="display:block">Mietrechner${S.miete.notiz?`, ${esc(S.miete.notiz)}`:''}</span><span class="n">bis ${o('mMax')}<small> warm im Monat</small></span></span><span class="chev" style="color:var(--faint)">${svg('chev',16,2.2)}</span></button>
   </div>
   <div class="list">
+    ${li({go:'fg',icon:icBox('',SAVE,'table'),t:'Finanzguru-Import',s:'Werte aus deinem Finanzguru-Export übernehmen'})}
     ${li({go:'export',icon:icBox('','var(--blue)','share'),t:'Exportieren',s:'Als PDF oder CSV für Excel'})}
     ${li({go:'sicherheit',icon:icBox('','var(--grey)','lock'),t:'Sicherheit &amp; Daten',s:'Backup, Import, Passwort, Auto-Sperre'})}
   </div>`;
@@ -1078,6 +1082,50 @@ zins(){
     <div class="list tbl-wrap" data-chart="zinsTbl"></div>
   </details>
   <p class="note-txt">Verzinsung monatlich, Sparrate am Monatsende, Erträge werden wieder angelegt. Steuern und Kosten sind nicht berücksichtigt.</p>`;
+},
+
+fg(){
+  const F = UI.fg || {};
+  const mlabel = m => new Date(Date.UTC(Math.floor(m/12), m%12, 1)).toLocaleDateString('de-DE',{month:'short',year:'numeric'});
+  const E = v => esc(fmt(v,'eur'));
+  const chk = (key, title, sub) => `<label class="li static fgchk"><input type="checkbox" data-fgopt="${key}" ${F.opt[key]?'checked':''}><span class="t"><b>${title}</b>${sub?`<small>${sub}</small>`:''}</span></label>`;
+  const rowsOf = list => list.map(x => `<div class="li static noicon fgrow"><span class="t"><b>${esc(x.name)}</b><small>${esc(S.budget[Math.min(x.g,S.budget.length-1)].name)}${x.freq!=='Monatlich'?', '+esc(x.freq.toLowerCase()):''}</small></span><span class="v">${E(x.betrag)}</span></div>`).join('');
+  let body = '';
+  if (F.busy) body = `<div class="list stack"><p>Datei wird gelesen …</p></div>`;
+  else if (F.err) body = alert('bad', esc(F.err), '<button class="btn small act" type="button" data-act="fgReset">Okay</button>');
+  else if (F.done) body = alert('info', `Übernommen: ${F.done.budget} Budget-Positionen${F.done.konten?` und ${F.done.konten} Kontostände`:''}. Lösch die Finanzguru-Datei jetzt von deinem Gerät, sie ist nicht verschlüsselt.`, UI.fgUndo ? '<button class="btn small act" type="button" data-act="fgUndo">Rückgängig</button>' : '');
+  if (F.res) {
+    const r = F.res;
+    body = `
+    <div class="list stack"><p><b>${esc(F.file||'Datei')}</b><br>${r.count} Buchungen gelesen. Durchschnitte aus ${r.months} ${r.months===1?'Monat':'Monaten'} (${esc(mlabel(r.from))} bis ${esc(mlabel(r.to))}), Umbuchungen zwischen deinen Konten zählen nicht mit.</p></div>
+
+    <div class="sh"><h2>Einkommen</h2></div>
+    <div class="list">${r.netto!=null ? chk('netto', 'Netto im Monat: '+E(r.netto), 'Durchschnitt aus '+esc(r.nettoSrc)+', '+r.nettoMonths+' Monate mit Eingang') : '<div class="empty">Kein regelmäßiges Einkommen erkannt. Trag es im Budget selbst ein.</div>'}</div>
+
+    <div class="sh"><h2>Verträge</h2><span class="r"><small>letzter Betrag</small></span></div>
+    <div class="list">${r.contracts.length ? chk('vertraege', r.contracts.length+' Verträge als Budget-Positionen', 'Miete, Versicherungen, Abos und andere wiederkehrende Zahlungen') + rowsOf(r.contracts) : '<div class="empty">Keine Verträge in der Datei.</div>'}</div>
+
+    <div class="sh"><h2>Weitere Ausgaben</h2><span class="r"><small>Ø pro Monat</small></span></div>
+    <div class="list">${r.variable.length ? chk('variable', 'Durchschnitt je Kategorie übernehmen', 'Alles ohne Vertrag, zum Beispiel Lebensmittel oder Freizeit') + rowsOf(r.variable) : '<div class="empty">Keine weiteren Ausgaben.</div>'}</div>
+
+    <div class="sh"><h2>Kontostände</h2></div>
+    <div class="list">${r.accounts.length ? chk('konten', 'Ins Vermögen übernehmen', 'Bestehende Konten mit gleichem Namen werden aktualisiert') + r.accounts.map(a => `<div class="li static noicon fgrow"><span class="t"><b>${esc(a.name)}</b><small>Stand ${esc(a.d.toLocaleDateString('de-DE'))}</small></span><span class="v">${E(a.wert)}</span></div>`).join('') : '<div class="empty">Keine Kontostände in der Datei.</div>'}</div>
+
+    <div class="list">${chk('ersetzen', 'Bisherige Budget-Positionen ersetzen', F.opt.ersetzen ? 'Dein Budget besteht danach nur aus den Werten von Finanzguru' : 'Nur frühere Finanzguru-Positionen werden ersetzt, deine eigenen bleiben')}</div>
+    <button class="btn primary" type="button" data-act="fgApply">Übernehmen</button>
+    <button class="btn" type="button" data-act="fgReset">Abbrechen</button>
+    <p class="note-txt">Tipp: Speichere vorher eine Sicherung (Mehr, Sicherheit &amp; Daten). Direkt nach dem Import kannst du ihn auch rückgängig machen.</p>`;
+  }
+  return `
+  <div class="ph"><div><h1>Finanzguru</h1><div class="sub">Werte aus deinem Finanzguru-Export übernehmen</div></div></div>
+  ${!F.res ? `<div class="list stack">
+    <p>1. In Finanzguru den <b>Excel-Export</b> deiner Buchungen erstellen (Funktion von Finanzguru Plus) und die Datei in der Dateien-App sichern.</p>
+    <p>2. Hier die Datei wählen. Die App liest sie nur auf diesem Gerät, nichts wird hochgeladen.</p>
+    <button class="btn primary" type="button" data-act="fgPick">Finanzguru-Datei wählen</button>
+    <input id="fgFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" hidden>
+    ${S.settings.fgImport ? `<p>Letzter Import: ${esc(new Date(S.settings.fgImport).toLocaleDateString('de-DE'))}. Ein neuer Import ersetzt die damals übernommenen Werte.</p>` : ''}
+  </div>` : ''}
+  ${body}`;
 },
 
 export(){
@@ -1488,7 +1536,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '15';
+const WEBVER = '16';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
@@ -1840,6 +1888,242 @@ document.addEventListener('visibilitychange',()=>{
   }
 });
 window.addEventListener('pagehide',()=>{ if (saveTimer) saveNow(); });
+
+/* ================= Finanzguru-Import ================= */
+/* Liest den Excel-Export von Finanzguru ("Export_Alle_Buchungen", .xlsx) oder eine daraus gespeicherte CSV.
+   Alles passiert auf dem Gerät: die Datei wird nicht hochgeladen. */
+
+// --- ZIP lesen (xlsx ist ein ZIP-Archiv) ---
+async function unzipEntries(buf, want){
+  const u8 = new Uint8Array(buf), dv = new DataView(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 70000); i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error('Die Datei ist keine gültige Excel-Datei.');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const out = {};
+  for (let k = 0; k < n; k++) {
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (!want(name)) continue;
+    const lnlen = dv.getUint16(lho + 26, true), lxlen = dv.getUint16(lho + 28, true);
+    const data = u8.subarray(lho + 30 + lnlen + lxlen, lho + 30 + lnlen + lxlen + csize);
+    if (method === 0) out[name] = data;
+    else if (method === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Dieses Gerät kann Excel-Dateien nicht entpacken. Speichere den Export als CSV und importiere diese.');
+      const ds = new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      out[name] = new Uint8Array(await new Response(ds).arrayBuffer());
+    }
+  }
+  return out;
+}
+const xmlDoc = u8 => new DOMParser().parseFromString(new TextDecoder().decode(u8), 'application/xml');
+function colIndex(ref){ const m = /^([A-Z]+)/.exec(ref||''); if(!m) return -1; let n=0; for (const ch of m[1]) n = n*26 + (ch.charCodeAt(0)-64); return n-1; }
+async function readXlsxRows(buf){
+  const files = await unzipEntries(buf, n => /^xl\/(sharedStrings\.xml|workbook\.xml|_rels\/workbook\.xml\.rels|worksheets\/sheet\d+\.xml)$/.test(n));
+  const shared = [];
+  if (files['xl/sharedStrings.xml']) {
+    for (const si of xmlDoc(files['xl/sharedStrings.xml']).getElementsByTagName('si')) {
+      let t = ''; for (const x of si.getElementsByTagName('t')) t += x.textContent; shared.push(t);
+    }
+  }
+  // erstes Tabellenblatt laut workbook.xml
+  let sheetPath = Object.keys(files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort()[0];
+  try {
+    const wb = xmlDoc(files['xl/workbook.xml']), rels = xmlDoc(files['xl/_rels/workbook.xml.rels']);
+    const first = wb.getElementsByTagName('sheet')[0];
+    const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships','id');
+    for (const r of rels.getElementsByTagName('Relationship')) if (r.getAttribute('Id') === rid) { const t = r.getAttribute('Target').replace(/^\/?(xl\/)?/,''); if (files['xl/'+t]) sheetPath = 'xl/'+t; }
+  } catch(e){}
+  if (!sheetPath) throw new Error('In der Excel-Datei wurde keine Tabelle gefunden.');
+  const rows = [];
+  for (const row of xmlDoc(files[sheetPath]).getElementsByTagName('row')) {
+    const arr = [];
+    for (const c of row.getElementsByTagName('c')) {
+      const i = colIndex(c.getAttribute('r')), t = c.getAttribute('t');
+      const v = c.getElementsByTagName('v')[0];
+      let val = '';
+      if (t === 's') val = shared[+(v ? v.textContent : 0)] ?? '';
+      else if (t === 'inlineStr') { const is = c.getElementsByTagName('t'); val = Array.from(is).map(x=>x.textContent).join(''); }
+      else if (t === 'b') val = v && v.textContent === '1';
+      else if (v) { const s = v.textContent; val = (t === 'str' || t === 'e') ? s : (s !== '' && isFinite(+s) ? +s : s); }
+      if (i >= 0) arr[i] = val; else arr.push(val);
+    }
+    rows.push(arr);
+  }
+  return rows;
+}
+function readCsvRows(text){
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const delim = (first.match(/;/g)||[]).length >= (first.match(/,/g)||[]).length ? ';' : (first.includes('\t') ? '\t' : ',');
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === delim) { row.push(cur); cur = ''; }
+    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i+1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += ch;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+// --- Werte deuten ---
+function fgDate(v){
+  if (v instanceof Date) return v;
+  if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Math.round((v - 25569) * 86400000));
+  const s = String(v||'').trim(); let m;
+  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{2,4})/.exec(s))) { let y=+m[3]; if (y<100) y+=2000; return new Date(Date.UTC(y, +m[2]-1, +m[1])); }
+  if ((m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) return new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+  return null;
+}
+function fgNum(v){
+  if (typeof v === 'number') return v;
+  let s = String(v||'').trim().replace(/[€\s\u00a0]/g,''); if (!s) return NaN;
+  if (/,\d{1,2}$/.test(s) || (s.includes(',') && s.includes('.') && s.lastIndexOf(',') > s.lastIndexOf('.'))) s = s.replace(/\./g,'').replace(',','.');
+  else s = s.replace(/,/g,'');
+  return parseFloat(s);
+}
+const fgYes = v => v === true || /^(ja|true|wahr|1|x|yes)$/i.test(String(v||'').trim());
+const fgNorm = s => String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[^a-z0-9]/g,'');
+
+function fgColumns(header){
+  const H = header.map(fgNorm), find = (...tests) => H.findIndex(h => tests.some(t => typeof t === 'string' ? h === t : t.test(h)));
+  return {
+    date: find('buchungstag', /buchungsdatum/, /^datum$/),
+    acctName: find('namereferenzkonto'),
+    acct: find('referenzkonto'),
+    amount: find('betrag', /^betrag/),
+    balance: find('kontostand', /saldo/),
+    who: find(/beguenstigterauftraggeber/, /empfaenger|auftraggeber|gegenpartei/),
+    purpose: find('verwendungszweck'),
+    cat: find(/hauptkategorie/, /^kategorie$/),
+    sub: find(/unterkategorie/),
+    contract: H.findIndex(h => /vertrag$/.test(h) && !/id|turnus/.test(h)),
+    turnus: find(/vertragsturnus|turnus/),
+    transfer: find(/umbuchung/),
+    excluded: find(/ausschliessen|ausgeschlossen/),
+  };
+}
+function fgParse(rows){
+  const hi = rows.findIndex(r => r && r.some(c => fgNorm(c) === 'buchungstag') && r.some(c => /^betrag/.test(fgNorm(c))));
+  if (hi < 0) throw new Error('Das sieht nicht nach einem Finanzguru-Export aus: Die Spalten „Buchungstag“ und „Betrag“ fehlen.');
+  const C = fgColumns(rows[hi]), get = (r,i) => i >= 0 ? r[i] : '';
+  const out = [];
+  for (const r of rows.slice(hi+1)) {
+    if (!r || !r.length) continue;
+    const d = fgDate(get(r,C.date)), a = fgNum(get(r,C.amount));
+    if (!d || !isFinite(a)) continue;
+    out.push({ d, a, bal: fgNum(get(r,C.balance)), acct: String(get(r,C.acctName) || get(r,C.acct) || 'Konto').trim(),
+      who: String(get(r,C.who)||'').trim(), cat: String(get(r,C.cat)||'').trim(), sub: String(get(r,C.sub)||'').trim(),
+      contract: String(get(r,C.contract)||'').trim(), turnus: String(get(r,C.turnus)||'').trim(),
+      transfer: fgYes(get(r,C.transfer)) || /umbuchung/i.test(String(get(r,C.cat))), excluded: fgYes(get(r,C.excluded)) });
+  }
+  if (!out.length) throw new Error('In der Datei wurden keine Buchungen gefunden.');
+  return { rows: out, hasCat: C.cat >= 0, hasContract: C.contract >= 0 };
+}
+
+// --- Auswerten: was kommt in die App? ---
+const FG_FREQ = t => { t = fgNorm(t);
+  if (/woech/.test(t)) return 'Wöchentlich'; if (/viertel|quartal/.test(t)) return 'Vierteljährlich';
+  if (/halb/.test(t)) return 'Halbjährlich'; if (/jaehr|jahr/.test(t)) return 'Jährlich'; return 'Monatlich'; };
+function fgGroup(text){
+  const t = String(text||'').toLowerCase();
+  if (/wohn|miete|neben|strom|energie|gas|heiz|versicher|internet|telefon|handy|mobilfunk|rundfunk|lebensmittel|supermarkt|drogerie|kredit|darlehen|steuer|gebühr|bank|gesundheit|apotheke|arzt|kinder|bildung|schule/.test(t)) return 0;
+  if (/freizeit|urlaub|reise|restaurant|essen|café|cafe|bar|ausgehen|shopping|kleid|mode|sport|fitness|hobby|unterhaltung|abo|medien|streaming|auto|mobilität|tank|verkehr|bahn|elektronik|technik|geschenk|friseur|beauty|pflege|haustier/.test(t)) return 1;
+  return 2;
+}
+function fgAnalyse(parsed){
+  const rows = parsed.rows.slice().sort((x,y) => x.d - y.d);
+  const last = rows[rows.length-1].d;
+  const mk = d => d.getUTCFullYear()*12 + d.getUTCMonth();
+  // Zeitraum: die letzten 12 vollständigen Monate (der laufende Monat zählt nicht)
+  const endM = mk(last) - 1, startM = Math.max(mk(rows[0].d), endM - 11);
+  const inWin = rows.filter(r => mk(r.d) >= startM && mk(r.d) <= endM && !r.transfer);
+  const months = Math.max(1, endM - startM + 1);
+  const res = { from: startM, to: endM, months, count: rows.length, lastDate: last };
+  // 1) Nettoeinkommen
+  const incRe = /einkommen|gehalt|lohn|bezüge|bezuege|besoldung|ausbildungsvergütung|vergütung/i;
+  let inc = inWin.filter(r => r.a > 0 && !r.excluded && (incRe.test(r.cat) || incRe.test(r.sub) || incRe.test(r.contract)));
+  let incSrc = 'Kategorie Einkommen';
+  if (!inc.length) {   // ohne Kategorie: regelmäßiger größter Zahler
+    const by = {}; inWin.filter(r => r.a > 0).forEach(r => { const k = r.who || '?'; (by[k] = by[k] || {sum:0, m:new Set()}); by[k].sum += r.a; by[k].m.add(mk(r.d)); });
+    const best = Object.entries(by).filter(([,v]) => v.m.size >= Math.min(3, months)).sort((a,b) => b[1].sum - a[1].sum)[0];
+    if (best) { inc = inWin.filter(r => r.a > 0 && (r.who || '?') === best[0]); incSrc = best[0]; }
+  }
+  const incMonths = new Set(inc.map(r => mk(r.d))).size;
+  res.netto = inc.length ? Math.round(inc.reduce((s,r)=>s+r.a,0) / Math.max(1, incMonths) * 100) / 100 : null;
+  res.nettoSrc = incSrc; res.nettoMonths = incMonths;
+  // 2) Verträge (wiederkehrende Ausgaben)
+  const recent = mk(last) - 13;
+  const contracts = {};
+  rows.filter(r => r.contract && r.a < 0 && !r.transfer).forEach(r => { contracts[r.contract] = contracts[r.contract] || []; contracts[r.contract].push(r); });
+  res.contracts = Object.entries(contracts).filter(([,list]) => mk(list[list.length-1].d) >= recent).map(([name, list]) => {
+    const lastB = list[list.length-1], freq = FG_FREQ(lastB.turnus);
+    const cats = {}; list.forEach(r => { cats[r.cat] = (cats[r.cat]||0)+1; });
+    const cat = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0][0];
+    return { name, betrag: Math.round(Math.abs(lastB.a)*100)/100, freq, cat, g: fgGroup(cat + ' ' + name) };
+  }).sort((a,b) => a.g - b.g || b.betrag - a.betrag);
+  // 3) Übrige Ausgaben ohne Vertrag: Durchschnitt pro Monat je Kategorie
+  const varCat = {};
+  inWin.filter(r => r.a < 0 && !r.contract && !r.excluded).forEach(r => { const k = r.cat || 'Sonstige Ausgaben'; varCat[k] = (varCat[k]||0) + (-r.a); });
+  res.variable = Object.entries(varCat).map(([cat, sum]) => ({ name: cat, betrag: Math.round(sum / months * 100) / 100, freq: 'Monatlich', cat, g: fgGroup(cat) }))
+    .filter(x => x.betrag >= 5).sort((a,b) => a.g - b.g || b.betrag - a.betrag);
+  // 4) Kontostände (letzter bekannter Stand je Konto)
+  const acc = {};
+  rows.forEach(r => { if (isFinite(r.bal)) acc[r.acct] = { wert: Math.round(r.bal*100)/100, d: r.d }; });
+  res.accounts = Object.entries(acc).map(([name, v]) => ({ name, wert: v.wert, d: v.d }));
+  return res;
+}
+
+// --- Übernehmen ---
+function fgApply(res, opt){
+  UI.fgUndo = JSON.stringify(S);
+  const n = { budget: 0, konten: 0 };
+  if (opt.netto && res.netto != null) { S.netto.betrag = res.netto; S.netto.label = 'Netto (Finanzguru)'; }
+  if (opt.vertraege || opt.variable) {
+    S.budget.forEach(g => { g.items = g.items.filter(it => opt.ersetzen ? false : it.src !== 'fg'); });
+    const add = list => list.forEach(x => { S.budget[Math.min(x.g, S.budget.length-1)].items.push({ id: uid(), name: x.name, betrag: x.betrag, freq: x.freq, src: 'fg' }); n.budget++; });
+    if (opt.vertraege) add(res.contracts);
+    if (opt.variable) add(res.variable.map(x => Object.assign({}, x, { name: 'Ø ' + x.name })));
+  }
+  if (opt.konten && res.accounts.length) {
+    let gi = S.vermoegen.groups.findIndex(g => /liquid/i.test(g.name)); if (gi < 0) gi = 0;
+    res.accounts.forEach(a => {
+      let hit = null;
+      S.vermoegen.groups.forEach(g => g.items.forEach(it => { if (it.fg === a.name || (!hit && fgNorm(it.name) === fgNorm(a.name))) hit = it; }));
+      if (hit) { hit.wert = a.wert; hit.fg = a.name; }
+      else S.vermoegen.groups[gi].items.push({ id: uid(), name: a.name, wert: a.wert, ziel: '', fg: a.name });
+      n.konten++;
+    });
+  }
+  S.beispiel = false; S.settings.fgImport = Date.now();
+  scheduleSave();
+  return n;
+}
+async function fgReadFile(f){
+  UI.fg = { busy: true }; render();
+  try {
+    const buf = await f.arrayBuffer();
+    const isZip = new Uint8Array(buf.slice(0,2))[0] === 0x50 && new Uint8Array(buf.slice(0,2))[1] === 0x4b;
+    const rows = isZip ? await readXlsxRows(buf) : readCsvRows(new TextDecoder().decode(buf));
+    const res = fgAnalyse(fgParse(rows));
+    UI.fg = { res, opt: { netto: res.netto != null, vertraege: res.contracts.length > 0, variable: res.variable.length > 0, konten: res.accounts.length > 0, ersetzen: true }, file: f.name };
+  } catch(e) { UI.fg = { err: e && e.message || 'Die Datei konnte nicht gelesen werden.' }; }
+  render();
+}
+$('#view').addEventListener('change', e => { if (e.target.id === 'fgFile' && e.target.files[0]) fgReadFile(e.target.files[0]); if (e.target.dataset && e.target.dataset.fgopt) { UI.fg.opt[e.target.dataset.fgopt] = e.target.checked; render(); } });
+Object.assign(ACT, {
+  fgPick(){ const i = $('#fgFile'); if (i) i.click(); },
+  fgApply(){ const f = UI.fg; if (!f || !f.res) return; const n = fgApply(f.res, f.opt); UI.fg = { done: n }; render(); },
+  fgUndo(){ if (!UI.fgUndo) return; S = normalize(JSON.parse(UI.fgUndo)); UI.fgUndo = null; UI.fg = null; scheduleSave(); UI.notice = 'Import rückgängig gemacht.'; render(); },
+  fgReset(){ UI.fg = null; render(); },
+});
 
 /* ================= Start ================= */
 $('#view').addEventListener('input',onInput);
