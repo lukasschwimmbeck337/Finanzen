@@ -1,4 +1,4 @@
-# Steuern – Web-App (Version 3)
+# Steuern – Web-App (Version 4)
 
 Einkommensteuer verstehen, übers Jahr alles eintragen und als PDF für den Steuerberater oder als ELSTER-Vorlage exportieren. Läuft als Web-App (PWA) auf iPhone und Android, gehostet über GitHub Pages unter `/steuern/`. Im Netz liegt nur der App-Code, die Daten bleiben verschlüsselt auf dem Gerät.
 
@@ -15,6 +15,9 @@ Liest eine Sicherung der Vermietungs-App (Face ID oder Wiederherstellungscode) o
 
 ## Lohnsteuerbescheinigung per Foto
 Texterkennung mit Tesseract.js 7 (Apache 2.0) und deutschen Sprachdaten, alles unter `ocr/` selbst gehostet. Läuft als Worker auf dem Gerät, das Foto wird weder übertragen noch gespeichert. `sw.js` lädt `ocr/` nur einmal (rund 5 MB).
+
+## Ausgaben-Helfer
+`HF` = Fragen, `HZ` = Ergebnisse, `HS` = Suchbegriffe „Kann ich das absetzen?“. Jährlich auf Beträge prüfen.
 
 ## Steuerjahr importieren
 Unter „Daten“: JSON mit `{app:'steuern-import', v:1, jahr, stamm, jahrDaten, belege}`. Importdateien enthalten persönliche Daten und gehören nicht ins Repository.

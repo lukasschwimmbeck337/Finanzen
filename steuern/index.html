@@ -540,7 +540,7 @@ const selbst=o=>Object.assign({id:uid(),name:'',art:'frei',ein:0,aus:0},o);
 const kind=o=>Object.assign({id:uid(),name:'',geb:'',idnr:'',monate:12,voll:false},o);
 const beleg=o=>Object.assign({id:uid(),kat:'arbeitsmittel',datum:todayISO(),betrag:0,text:'',firma:'',anteil:1,nd:1,person:0,da:true},o);
 const person=o=>{ const p=Object.assign({jobs:[],wege:[],homeoffice:0,dienstkm:0,v8:0,v24:0,kirche:0,gdb:'',rente:0,bezuege:0,lohnersatz:0},o); p.jobs=p.jobs.map(job); p.wege=p.wege.map(weg); return p; };
-const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{},abgegeben:''},o);
+const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{},helfer:{},abgegeben:''},o);
   j.p=[person(j.p[0]),person(j.p[1])]; j.objekte=j.objekte.map(objekt); j.selbst=j.selbst.map(selbst); j.kinder=j.kinder.map(kind); j.kapital=Object.assign({abgeben:false,ertraege:0,kest:0,soli:0,kist:0},j.kapital); return j; };
 const stammP=o=>Object.assign({name:'',geb:'',idnr:'',beruf:''},o);
 function normalize(d){ d=(d&&typeof d==='object')?d:{}; const S={v:1,settings:Object.assign({schaetzung:true,lastBackup:0},d.settings),jahr:JAHRE[d.jahr]?d.jahr:AKTJAHR,
@@ -808,7 +808,7 @@ sonstige(){ const i=UI.pers,P=jp(); return kopf('Weiteres')+persSeg()+`<div clas
   <div class="sec">Für alle</div><div class="card">${fRow('Andere Einkünfte',`${P}.sonstige`,'num',{sub:'Zum Beispiel Verkauf von Krypto oder Gold innerhalb eines Jahres'})}${fRow('Vorauszahlungen',`${P}.vz`,'num',{sub:'Direkt ans Finanzamt gezahlte Einkommensteuer, Soli, Kirchensteuer'})}</div>`; },
 
 ausgaben(){ const Y=S.jahr, list=S.belege.map((b,i)=>({b,i})).filter(x=>jahrVon(x.b)===Y||belegWert(x.b,Y)), f=UI.filter, sh=f?list.filter(x=>(KGRP.find(g=>g[0]===f)||[,[]])[1].includes(x.b.kat)):list;
-  return kopf('Ausgaben')+`<button class="btn primary" type="button" data-sub="beleg" style="width:100%">Beleg erfassen</button>
+  return kopf('Ausgaben')+`<div class="card stack" style="margin-bottom:12px"><div><b>Du kennst dich nicht aus?</b><div class="muted" style="margin-top:2px">Der Helfer fragt dich in einfachen Worten ab und zeigt, was du absetzen kannst.</div></div><button class="btn primary" type="button" data-sub="helfer">Helfer starten</button></div><button class="btn" type="button" data-sub="beleg" style="width:100%">Beleg erfassen</button>
   <div class="card" style="margin-top:12px">${go('beruf','Arbeitsweg, Homeoffice, Dienstreisen','Pauschalen, dafür brauchst du keine Rechnung')}</div>
   <div class="sec">Was wirkt</div><div class="card">
    ${R.p.map((x,i)=>oRow('Werbungskosten'+(R.n>1?' – '+esc(persName(i)):''),`p${i}wkGesamt`,x.pausch?`Unter 1.230 €, deshalb zählt der Pauschbetrag`:'Über dem Pauschbetrag')).join('')}
@@ -832,6 +832,8 @@ beleg(){ const b=UI.bf||(UI.bf=beleg({datum:S.jahr===new Date().getFullYear()?to
    ${UI.bMsg?`<div class="note ${UI.bBad?'bad':'info'}" style="margin:0" role="status">${esc(UI.bMsg)}</div>`:''}
    <div class="btnrow"><button class="btn primary" type="button" data-act="bSave">Speichern</button>${b.neu===false?conf('b'+b.id,'belege',S.belege.findIndex(x=>x.id===b.id),'Löschen'):''}</div></div>
    <p class="hint">Das Bezahldatum entscheidet, in welches Steuerjahr der Beleg gehört.</p>`; },
+
+helfer(){ return helferView(); },
 
 scan(){ return scanView(); },
 
@@ -1104,11 +1106,151 @@ document.addEventListener('click',e=>{ if (e.target.dataset&&e.target.dataset.fo
 document.addEventListener('cancel',e=>{ if (e.target.dataset&&e.target.dataset.foto) fotoBis=0; },true);
 document.addEventListener('change',e=>{ if (e.target.dataset&&e.target.dataset.foto&&e.target.files[0]&&S) scStart(e.target.files[0]); });
 
+/* ================= Ausgaben-Helfer: Fragen und Suche ================= */
+// Ziel z: Belegkategorie (KAT) oder '@seite'. n = was man dafür braucht.
+const HZ={
+ weg:{t:'Arbeitsweg',z:'@beruf',i:'Für jeden Tag, an dem du hingefahren bist, zählt die einfache Strecke. Egal ob Auto, Bahn, Rad oder zu Fuß.',n:'Kilometer (einfach) und Anzahl der Tage'},
+ home:{t:'Homeoffice',z:'@beruf',i:'6 € für jeden Tag, an dem du überwiegend zu Hause gearbeitet hast, höchstens 1.260 € im Jahr. Ein eigenes Zimmer brauchst du nicht.',n:'Anzahl der Tage'},
+ reise:{t:'Dienstreisen',z:'@beruf',i:'0,30 € pro gefahrenem Kilometer und Geld für Verpflegung, wenn du länger als 8 Stunden unterwegs warst. Nur, was dein Arbeitgeber nicht erstattet hat.',n:'Kilometer und Tage, für Hotel oder Bahn die Rechnung als Beleg'},
+ mittel:{t:'Arbeitsmittel',z:'arbeitsmittel',i:'Alles, was du für die Arbeit nutzt. Nutzt du es auch privat, zählt nur der berufliche Anteil, zum Beispiel 50 %.',n:'Rechnung und geschätzter beruflicher Anteil'},
+ bewerb:{t:'Bewerbungen',z:'bewerbung',i:'Fotos, Porto, Fahrten zum Vorstellungsgespräch. Zählt auch, wenn du die Stelle nicht bekommen hast.',n:'Rechnungen, Liste der Bewerbungen'},
+ erst:{t:'Studium: erste Ausbildung',z:'studium',i:'Semesterbeitrag, Bücher, Fahrten zur Hochschule, Lernmaterial, bis 6.000 € im Jahr. Hilft nur, wenn du im selben Jahr Steuern zahlst.',n:'Semesterbescheid, Rechnungen, Tage und Kilometer'},
+ zweit:{t:'Studium: Master oder zweite Ausbildung',z:'fortbildung',i:'Alle Kosten zählen ohne Obergrenze. Verdienst du wenig, entsteht ein Verlust, der in späteren Jahren Steuern spart.',n:'Semesterbescheid, Rechnungen, Tage und Kilometer'},
+ dual:{t:'Duales Studium',z:'fortbildung',i:'Gehört das Studium zu deinem Arbeits- oder Ausbildungsvertrag, zählen die Kosten als Werbungskosten: Semesterbeitrag, Bücher, Fahrten zur Hochschule, Unterkunft. Was der Arbeitgeber bezahlt hat, ziehst du ab.',n:'Vertrag, Semesterbescheid, Rechnungen, Tage und Kilometer'},
+ umzug:{t:'Umzug für den Job',z:'umzug',i:'Zählt, wenn du wegen einer neuen Stelle umziehst oder dein Arbeitsweg dadurch täglich mindestens eine Stunde kürzer wird.',n:'Rechnungen für Transport, Makler, Fahrten'},
+ verband:{t:'Gewerkschaft oder Berufsverband',z:'gewerkschaft',i:'Der Mitgliedsbeitrag zählt voll. Für einen Berufsverband wählst du im Formular die andere Kategorie.',n:'Beitragsbescheinigung oder Kontoauszug'},
+ konto:{t:'Gehaltskonto',z:'wksonst',b:16,x:'Kontoführung pauschal',i:'Das Finanzamt akzeptiert meist 16 € im Jahr ohne Nachweis.',n:'Nichts'},
+ haft:{t:'Haftpflicht (privat und Auto)',z:'haftpflicht',i:'Beim Auto zählt nur der Haftpflicht-Teil, nicht Kasko oder Schutzbrief.',n:'Jahresrechnung der Versicherung'},
+ bu:{t:'Unfall, Berufsunfähigkeit, Risikoleben',z:'unfallbu',i:'Der Jahresbeitrag zählt.',n:'Jahresrechnung der Versicherung'},
+ kv:{t:'Krankenversicherung selbst gezahlt',z:'kvbasis',i:'Zum Beispiel die studentische Krankenversicherung. Was dir vom Lohn abgezogen wurde, steht schon auf der Lohnsteuerbescheinigung und gehört nicht hierher.',n:'Beitragsbescheinigung der Krankenkasse'},
+ spende:{t:'Spenden',z:'spende',i:'An gemeinnützige Vereine und Organisationen. Bis 300 € reicht der Kontoauszug. Beiträge für Sport- oder Musikvereine zählen nicht.',n:'Kontoauszug oder Spendenbescheinigung'},
+ partei:{t:'Partei',z:'partei',i:'Die Hälfte geht direkt von der Steuer ab.',n:'Bescheinigung der Partei'},
+ nk:{t:'Nebenkostenabrechnung',z:'dienst',i:'Hausmeister, Treppenreinigung, Winterdienst, Garten: 20 % gehen direkt von der Steuer ab. Die Summe steht oft unter „Bescheinigung nach § 35a EStG“.',n:'Nebenkostenabrechnung'},
+ hw:{t:'Handwerker in deiner Wohnung',z:'handwerker',i:'20 % der Arbeits- und Fahrtkosten gehen direkt von der Steuer ab. Material zählt nicht, Barzahlung auch nicht.',n:'Rechnung mit getrennten Arbeitskosten und Überweisung'},
+ putz:{t:'Putzhilfe oder Gartenhilfe',z:'dienst',i:'20 % gehen direkt von der Steuer ab. Ist die Hilfe als Minijob angemeldet, wähle „Minijob im Haushalt“.',n:'Rechnung und Überweisung'},
+ krank:{t:'Krankheitskosten',z:'krankheit',i:'Zahnersatz, Brille, Physiotherapie, Medikamente auf Rezept, Fahrten zum Arzt. Zieh ab, was die Kasse erstattet hat.',n:'Rezept oder Attest und Rechnung'},
+ kinder:{t:'Kinder',z:'@kinder',i:'Trage zuerst das Kind ein. Betreuung und Schulgeld erfasst du danach als Beleg.',n:'Steuer-ID des Kindes, Kita-Rechnung'},
+ pflege:{t:'Pflege oder Behinderung',z:'@profil',i:'Dafür gibt es feste Jahresbeträge ohne einzelne Belege.',n:'Pflegegrad-Bescheid oder Schwerbehindertenausweis'},
+ kist:{t:'Kirchensteuer nachgezahlt oder erstattet',z:'kirche',i:'Nur was direkt ans Kirchensteueramt oder Finanzamt ging. Eine Erstattung trägst du mit Minus ein.',n:'Steuerbescheid'},
+};
+const HF=[
+ ['weg','Bist du zu einer Arbeitsstelle gefahren?','Auch Werkstudentenjob, Praktikum oder Ausbildung.'],
+ ['home','Hast du an manchen Tagen zu Hause gearbeitet?','Für deinen Job, nicht nur am Abend kurz Mails gelesen.'],
+ ['reise','Warst du für die Arbeit unterwegs?','Zum Beispiel beim Kunden, auf Schulung oder Montage.'],
+ ['mittel','Hast du etwas gekauft, das du für die Arbeit brauchst?','Zum Beispiel Laptop, Monitor, Bürostuhl, Fachbuch, Sicherheitsschuhe.'],
+ ['stud','Hast du studiert oder eine Ausbildung gemacht?','Der Unterschied ist wichtig: Beim Master oder nach einer abgeschlossenen Ausbildung zählt viel mehr.',[['Ja, duales Studium mit Ausbildungsvertrag',['dual']],['Ja, Bachelor oder erste Ausbildung',['erst']],['Ja, Master oder zweite Ausbildung',['zweit']],['Nein',[]]]],
+ ['bewerb','Hast du dich beworben?','Auch erfolglos.'],
+ ['umzug','Bist du wegen der Arbeit umgezogen?',''],
+ ['verband','Bist du in einer Gewerkschaft oder einem Berufsverband?',''],
+ ['konto','Kommt dein Gehalt auf ein Konto auf deinen Namen?','Dafür gibt es eine kleine Pauschale.'],
+ ['haft','Zahlst du selbst eine Haftpflicht- oder Autoversicherung?','Zahlen deine Eltern, zählt sie nicht bei dir.'],
+ ['bu','Zahlst du eine Unfall-, Berufsunfähigkeits- oder Risikolebensversicherung?',''],
+ ['kv','Hast du deine Krankenversicherung selbst überwiesen?','Zum Beispiel als Student. Nicht gemeint ist, was vom Lohn abgeht.'],
+ ['spende','Hast du gespendet?',''],
+ ['partei','Zahlst du Beiträge oder Spenden an eine Partei?',''],
+ ['nk','Wohnst du zur Miete und bekommst eine Nebenkostenabrechnung?','Auch in einer WG, dann zählt dein Anteil.'],
+ ['hw','War ein Handwerker in deiner eigenen Wohnung?','Zum Beispiel Maler, Heizung, Schornsteinfeger. Reparaturen in vermieteten Wohnungen gehören zur Vermietung.'],
+ ['putz','Bezahlst du eine Putz- oder Gartenhilfe?',''],
+ ['krank','Hattest du hohe Kosten für Arzt, Zahnarzt oder Brille?','Lohnt sich erst ab einer bestimmten Summe.'],
+ ['kinder','Hast du Kinder?',''],
+ ['pflege','Hast du eine Behinderung oder pflegst du jemanden?',''],
+ ['kist','Hast du Kirchensteuer nachgezahlt oder erstattet bekommen?','Nicht gemeint ist, was vom Lohn abgeht.'],
+];
+// Suche: [Stichwörter, Titel, ja|teil|nein, Ziel, Erklärung, vorausgefüllter Text]
+const HS=[
+ ['laptop notebook computer pc macbook ipad tablet monitor bildschirm drucker tastatur maus headset webcam','Laptop, Tablet, Zubehör','teil','arbeitsmittel','Der berufliche Anteil zählt. Computer darfst du sofort in einem Jahr absetzen. Für das Studium wählst du stattdessen „Erstausbildung“ oder „Fortbildung“.','Laptop'],
+ ['handy smartphone iphone telefon','Handy','teil','arbeitsmittel','Nur der berufliche Anteil, zum Beispiel 20 %.','Handy'],
+ ['handyvertrag internet wlan dsl mobilfunk telefonrechnung','Internet und Handyvertrag','teil','telefon','Ohne Nachweis erkennt das Finanzamt 20 % der Kosten an, höchstens 20 € im Monat.','Internet und Telefon'],
+ ['schreibtisch stuhl buerostuhl regal lampe schreibtischlampe moebel','Schreibtisch, Bürostuhl','ja','arbeitsmittel','Zählt auch ohne eigenes Arbeitszimmer, wenn du dort arbeitest. Über 952 € verteilst du die Kosten auf mehrere Jahre.','Schreibtisch'],
+ ['buch buecher fachbuch fachliteratur zeitschrift','Fachbücher','ja','arbeitsmittel','Fachliteratur zählt. Romane, Tageszeitung und allgemeine Magazine nicht.','Fachbuch'],
+ ['arbeitskleidung sicherheitsschuhe arbeitsschuhe helm blaumann kittel uniform','Arbeitskleidung','ja','arbeitsmittel','Nur typische Berufskleidung, auch die Wäsche dafür.','Arbeitskleidung'],
+ ['anzug kleidung hose schuhe jacke hemd klamotten','Normale Kleidung','nein','','Auch ein Anzug fürs Büro zählt nicht, weil du ihn privat tragen könntest.'],
+ ['werkzeug bohrmaschine','Werkzeug für die Arbeit','teil','arbeitsmittel','Der berufliche Anteil zählt.','Werkzeug'],
+ ['software office lizenz chatgpt claude abo cloud','Software und Lizenzen','teil','arbeitsmittel','Der berufliche Anteil zählt.','Software'],
+ ['benzin tanken sprit auto fahrtkosten arbeitsweg pendeln','Fahrten zur Arbeit','ja','@beruf','Nicht die Tankrechnung zählt, sondern eine Pauschale pro Kilometer.'],
+ ['bahn ticket zug bus deutschlandticket bahncard monatskarte','Bahn- und Busticket','ja','@beruf','Für den Arbeitsweg gilt die Kilometerpauschale. Ist das Ticket im Jahr teurer, zählt der Ticketpreis.'],
+ ['autoreparatur werkstatt reifen tuev inspektion','Autoreparatur, TÜV, Reifen','nein','','Ist mit der Kilometerpauschale schon abgegolten. Ausnahme: Ein Unfall auf dem Arbeitsweg kann zählen.'],
+ ['kfz autoversicherung kfzversicherung','Autoversicherung','teil','haftpflicht','Nur der Haftpflicht-Teil, nicht Kasko.','Kfz-Haftpflicht'],
+ ['kasko schutzbrief kfzsteuer','Kasko, Schutzbrief, Kfz-Steuer','nein','','Nur die Kfz-Haftpflicht zählt.'],
+ ['haftpflicht privathaftpflicht','Haftpflichtversicherung','ja','haftpflicht','Der Jahresbeitrag zählt als Vorsorge.','Privathaftpflicht'],
+ ['hausrat hausratversicherung handyversicherung reiseruecktritt','Hausrat- und Reiserücktrittsversicherung','nein','','Versicherungen für Sachen zählen nicht.'],
+ ['rechtsschutz rechtsschutzversicherung','Rechtsschutzversicherung','teil','wksonst','Nur der Teil für Arbeitsrecht. Lass ihn dir vom Versicherer bescheinigen.','Rechtsschutz, Anteil Arbeitsrecht'],
+ ['berufsunfaehigkeit bu unfallversicherung risikoleben lebensversicherung','Unfall-, BU-, Risikolebensversicherung','ja','unfallbu','Der Jahresbeitrag zählt als Vorsorge.','Versicherung'],
+ ['zahnzusatz krankenzusatz auslandskrankenversicherung','Kranken- und Zahnzusatz','ja','kvzusatz','Der Jahresbeitrag zählt als Vorsorge.','Krankenzusatz'],
+ ['krankenkasse krankenversicherung studentische','Krankenversicherung','ja','kvbasis','Nur eintragen, was du selbst überwiesen hast. Der Abzug vom Lohn steht schon in der Lohnsteuerbescheinigung.','Krankenversicherung'],
+ ['ruerup basisrente','Basisrente (Rürup)','ja','ruerup','Die Beiträge zählen als Altersvorsorge.','Basisrente'],
+ ['etf aktien sparplan bausparer depot fonds','ETF, Aktien, Bausparer','nein','','Sparen und Anlegen kannst du nicht absetzen. Die ersten 1.000 € Gewinn im Jahr sind aber steuerfrei.'],
+ ['semesterbeitrag studiengebuehr studium uni hochschule vorlesung','Semesterbeitrag, Studienkosten','ja','?stud','Entscheidend ist, ob es deine erste Ausbildung ist.','Semesterbeitrag'],
+ ['bachelorarbeit masterarbeit druck binden abschlussarbeit','Abschlussarbeit drucken','ja','?stud','Druck und Bindung zählen als Studienkosten.','Abschlussarbeit drucken'],
+ ['kurs seminar weiterbildung fortbildung lehrgang meister sprachkurs','Kurs, Weiterbildung','ja','fortbildung','Zählt, wenn der Kurs mit deinem Beruf zu tun hat.','Kurs'],
+ ['fuehrerschein fahrschule','Führerschein','nein','','Zählt als privat. Ausnahme: ein Lkw- oder Busführerschein für den Beruf.'],
+ ['bewerbung bewerbungsfoto vorstellungsgespraech','Bewerbungskosten','ja','bewerbung','Auch bei Absagen.','Bewerbungskosten'],
+ ['umzug umzugswagen makler','Umzug','teil','umzug','Nur beruflich veranlasst. Bei einem privaten Umzug kannst du 20 % der Arbeitskosten der Umzugsfirma als haushaltsnahe Dienstleistung absetzen.','Umzug'],
+ ['zweitwohnung wg zimmer doppelte haushaltsfuehrung','Zweite Wohnung am Arbeitsort','teil','wksonst','Kann zählen, wenn du anderswo einen eigenen Haushalt führst und dich dort an den Kosten beteiligst. Das Zimmer bei den Eltern reicht meist nicht. Frag dazu am besten nach.','Doppelte Haushaltsführung'],
+ ['miete wohnung kaltmiete','Miete für die eigene Wohnung','nein','','Private Miete zählt nicht. Aus der Nebenkostenabrechnung kannst du aber Dienstleistungen absetzen.'],
+ ['nebenkosten hausmeister treppenreinigung winterdienst','Nebenkostenabrechnung','ja','dienst','Hausmeister, Reinigung, Winterdienst: 20 % direkt von der Steuer.','Nebenkostenabrechnung, § 35a'],
+ ['strom gas heizung wasser muell gez rundfunk rundfunkbeitrag','Strom, Heizung, Rundfunkbeitrag','nein','','Normale Wohnkosten zählen nicht. Die Heizungswartung in deiner Wohnung schon, als Handwerker.'],
+ ['handwerker maler elektriker installateur schornsteinfeger kaminkehrer renovierung reparatur','Handwerker','teil','handwerker','20 % der Arbeitskosten, nicht das Material. Nur per Überweisung.','Handwerker'],
+ ['material baumarkt farbe','Material aus dem Baumarkt','nein','','Selbst gekauftes Material zählt nicht. In einer vermieteten Wohnung schon, dort trägst du es bei der Vermietung ein.'],
+ ['putzfrau putzhilfe reinigung gaertner garten haushaltshilfe','Putz- und Gartenhilfe','ja','dienst','20 % gehen direkt von der Steuer ab. Nur mit Rechnung und Überweisung.','Putzhilfe'],
+ ['brille kontaktlinsen lasern','Brille, Kontaktlinsen','teil','krankheit','Zählt als Krankheitskosten, wirkt aber erst über deiner zumutbaren Belastung.','Brille'],
+ ['zahnarzt zahnersatz krone implantat zahnspange','Zahnarzt, Zahnersatz','teil','krankheit','Dein Eigenanteil zählt, wirkt aber erst über deiner zumutbaren Belastung.','Zahnarzt'],
+ ['medikamente apotheke arzt physiotherapie krankenhaus massage','Medikamente, Behandlungen','teil','krankheit','Nur mit Rezept oder Attest und erst über deiner zumutbaren Belastung.','Medikamente auf Rezept'],
+ ['fitnessstudio sport verein sportverein musikverein','Fitnessstudio, Sportverein','nein','','Zählt als Freizeit. Eine Spende an den Verein, getrennt vom Beitrag, kann zählen.'],
+ ['spende caritas rotes kreuz unicef','Spende','ja','spende','Bis 300 € reicht der Kontoauszug.','Spende'],
+ ['kirchensteuer kirchgeld kirche','Kirchensteuer','ja','kirche','Zählt voll. Was vom Lohn abging, ist schon enthalten. Hier nur Nachzahlungen eintragen.','Kirchensteuer-Nachzahlung'],
+ ['gewerkschaft ig metall verdi','Gewerkschaft','ja','gewerkschaft','Der Beitrag zählt voll.','Gewerkschaftsbeitrag'],
+ ['steuerberater steuersoftware smartsteuer wiso lohnsteuerhilfe','Steuerberater, Steuerprogramm','teil','wksonst','Der Teil, der auf Lohn oder Vermietung entfällt. Bis 100 € akzeptiert das Finanzamt deine eigene Aufteilung.','Steuerprogramm'],
+ ['konto kontofuehrung girokonto bank','Kontogebühren','teil','wksonst','16 € pauschal im Jahr für dein Gehaltskonto.','Kontoführung pauschal'],
+ ['kita kindergarten hort babysitter tagesmutter','Kinderbetreuung','ja','kinderbetreuung','Für Kinder unter 14, ohne Essen. Nur per Überweisung.','Kinderbetreuung'],
+ ['essen lebensmittel restaurant kantine kaffee urlaub reise hobby netflix spotify friseur','Essen, Urlaub, Freizeit','nein','','Private Lebenshaltung zählt nicht. Bei Dienstreisen gibt es eine Verpflegungspauschale.'],
+ ['geschenk hochzeit geburtstag','Geschenke','nein','','Private Geschenke zählen nicht.'],
+ ['strafzettel bussgeld knoellchen','Bußgeld, Strafzettel','nein','','Strafen kannst du nie absetzen.'],
+ ['zinsen kredit darlehen tilgung','Kreditzinsen','teil','@miete','Nur bei vermieteten Wohnungen, und dort nur die Zinsen, nicht die Tilgung.'],
+ ['scheidung anwalt gericht','Anwalt, Gericht','teil','wksonst','Meist nicht. Ein Streit mit dem Arbeitgeber zählt aber als Werbungskosten.','Anwalt Arbeitsrecht'],
+ ['beerdigung bestattung','Beerdigung','teil','krankheit','Nur was nicht aus dem Erbe bezahlt werden konnte, und erst über deiner zumutbaren Belastung.','Bestattungskosten'],
+ ['homeoffice arbeitszimmer','Homeoffice','ja','@beruf','6 € pro Tag, höchstens 1.260 € im Jahr.'],
+];
+// Was bringt die Kategorie bei den aktuellen Zahlen?
+function hWirkt(z){ if (R.leer) return ''; const g=KAT[z]?KAT[z][1]:(z==='@beruf'?'wk':''); const x=R.p[UI.pers]||R.p[0]; if (!g) return '';
+  if (R.tarifl<=0&&g!=='wk') return `Du zahlst für ${S.jahr} nach deinen Angaben keine Einkommensteuer. Deshalb bringt es dir dieses Jahr nichts.`;
+  if (g==='wk') return x.fehlt>0?`Zählt bei dir erst ab ${eur0(WK_PAUSCH)} im Jahr. Du bist bei ${eur0(x.wkEinzeln)}.`:'Du liegst über dem Pauschbetrag. Jeder weitere Euro zählt.';
+  if (g==='vs') return R.kvBasis+R.vsRest>=1900*R.n?'Dein Rahmen von 1.900 € ist schon voll. Mehr bringt dir nichts.':`Im Rahmen von 1.900 € sind noch ${eur0(1900*R.n-R.kvBasis-R.vsRest)} frei.`;
+  if (g==='agb') return R.krank>R.zumutbar?'Du liegst über deiner zumutbaren Belastung. Jeder weitere Euro zählt.':`Zählt bei dir erst ab ${eur0(R.zumutbar)} im Jahr. Du bist bei ${eur0(R.krank)}.`;
+  if (g==='hw'||g==='dl'||g==='mj') return 'Von 100 € Arbeitskosten bekommst du 20 € zurück, solange du Steuern zahlst.';
+  if (g==='sa'||g==='ausb'||g==='kist') return `Von 100 € sparst du etwa ${eur0(100*R.grenz)}.`; return ''; }
+const hKnopf=(z,txt,b,klein)=>{ if (!z) return ''; if (z==='?stud') return `<div class="btnrow"><button class="btn small" type="button" data-act="hBeleg" data-z="studium" data-x="${esc(txt||'')}">Erste Ausbildung</button><button class="btn small" type="button" data-act="hBeleg" data-z="fortbildung" data-x="${esc(txt||'')}">Dual, Master, zweite</button></div>`;
+  return z[0]==='@'?`<div class="btnrow"><button class="btn small" type="button" data-sub="${z.slice(1)}">Dort eintragen</button></div>`:`<div class="btnrow"><button class="btn small" type="button" data-act="hBeleg" data-z="${z}" data-x="${esc(txt||'')}" data-b="${b||''}">Als Beleg eintragen</button></div>`; };
+const hChip=v=>`<span class="chip ${v==='nein'?'bad':v==='teil'?'warn':''}">${{ja:'Ja',teil:'Teilweise',nein:'Nein'}[v]}</span>`;
+CH.hsuche=()=>{ const q=scNorm(UI.hq||'').trim(); if (q.length<3) return ''; const wo=q.split(' ').filter(w=>w.length>2); const tr=HS.map(e=>{ const k=e[0].split(' '); let p=0; wo.forEach(w=>k.forEach(y=>{ if (y===w) p+=5; else if (y.startsWith(w)) p+=3; else if (w.length>3&&y.includes(w)) p+=2; else if (y.length>4&&w.includes(y)) p+=2; })); return [p,e]; }).filter(x=>x[0]).sort((a,b)=>b[0]-a[0]).slice(0,4);
+  if (!tr.length) return `<div class="card stack" style="margin-top:10px"><p style="margin:0"><b>Dazu habe ich keinen Eintrag.</b> Faustregel:</p><ul style="margin:0;padding-left:20px"><li>Brauchst du es für Arbeit oder Studium? Meist ja.</li><li>Ist es Vorsorge, Spende oder Krankheit? Oft ja.</li><li>Ist es normales Privatleben? Nein.</li></ul><p class="muted" style="margin:0">Im Zweifel den Beleg aufheben und den Steuerberater fragen.</p></div>`;
+  return `<div class="card" style="margin-top:10px">${tr.map(([,e])=>{ const w=e[2]==='nein'?'':hWirkt(e[3]); return `<div class="item"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><b>${e[1]}</b>${hChip(e[2])}</div><div>${e[4]}</div>${w?`<div class="muted" style="font-size:13.5px">Bei dir: ${w}</div>`:''}${hKnopf(e[3],e[5])}</div>`; }).join('')}</div>`; };
+const hErg=()=>{ const h=J().helfer||{}, z=[]; HF.forEach(f=>{ const a=h[f[0]]; if (a==null) return; if (f[3]) z.push(...((f[3][a]||[,[]])[1])); else if (a===1) z.push(f[0]); }); return z; };
+function hStand(k){ const z=HZ[k].z, q=J().p[UI.pers]||J().p[0]; if (k==='weg') return q.wege.length?'Eingetragen':''; if (k==='home') return nz(q.homeoffice)?'Eingetragen':''; if (k==='reise') return nz(q.dienstkm)||nz(q.v8)||nz(q.v24)?'Eingetragen':''; if (k==='kinder') return J().kinder.length?'Eingetragen':''; if (k==='pflege') return J().pflege||q.gdb?'Eingetragen':''; const n=S.belege.filter(b=>b.kat===z&&jahrVon(b)===S.jahr).length; return n?`${n} ${n===1?'Beleg':'Belege'}`:''; }
+function helferView(){ const h=J().helfer||(J().helfer={}), n=HF.length;
+  if (UI.hs==null){ const da=HF.filter(f=>h[f[0]]!=null).length, erg=hErg();
+    return kopf('Was kann ich absetzen?')+`<div class="card stack"><label class="cap" for="hq" style="margin:0">Etwas Bestimmtes suchen</label><span class="fld nounit"><input id="hq" class="in text" type="search" value="${esc(UI.hq||'')}" placeholder="z. B. Laptop, Brille, Bahnticket" autocomplete="off" autocorrect="off"></span></div><div data-chart="hsuche"></div>
+    <div class="sec">Schritt für Schritt</div><div class="card stack"><p style="margin:0">${da?(da<n?`Du hast ${da} von ${n} Fragen für ${S.jahr} beantwortet.`:`Du hast alle Fragen für ${S.jahr} beantwortet.`):`Beantworte ${n} kurze Fragen mit Ja oder Nein. Danach siehst du, was du für ${S.jahr} eintragen kannst und welche Unterlagen du brauchst. Steuerwissen brauchst du nicht.`}</p><div class="btnrow"><button class="btn primary" type="button" data-act="hStart">${da?(da<n?'Weitermachen':'Antworten ändern'):'Los geht’s'}</button></div></div>
+    ${da?`<div class="sec">Das kannst du eintragen</div>${erg.length?`<div class="card">${erg.map(k=>{ const z=HZ[k], st=hStand(k), w=hWirkt(z.z); return `<details class="item" data-open="h${k}" ${UI.open.has('h'+k)?'open':''}><summary><span class="l"><b>${z.t}</b></span>${st?`<span class="chip">${st}</span>`:'<span class="chip warn">Offen</span>'}${chev}</summary><div class="body"><div>${z.i}</div><div><b>Das brauchst du:</b> ${z.n}</div>${w?`<div class="muted" style="font-size:13.5px">Bei dir: ${w}</div>`:''}${hKnopf(z.z,z.x,z.b)}</div></details>`; }).join('')}</div>`:'<p class="hint">Nach deinen bisherigen Antworten gibt es nichts einzutragen. Der Pauschbetrag wird automatisch abgezogen.</p>'}`:''}
+    <p class="hint">Allgemeine Orientierung, keine Steuerberatung. Bei Sonderfällen hilft der Steuerberater oder ein Lohnsteuerhilfeverein.</p>`; }
+  const f=HF[UI.hs], a=h[f[0]], opt=f[3]?f[3].map((o,i)=>[o[0],i]):[['Ja',1],['Nein',0]];
+  return `<h1 class="title" style="margin-bottom:8px">Ausgaben ${S.jahr}</h1><div class="bar" role="progressbar" aria-label="Fortschritt" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${UI.hs}" style="height:8px"><span style="width:${UI.hs/n*100}%;background:var(--accent)"></span></div><p class="hint">Frage ${UI.hs+1} von ${n}</p>
+  <div class="card stack" style="margin-top:12px;padding:20px 16px"><h2 style="margin:0;font:650 21px/1.25 var(--font-display)">${f[1]}</h2>${f[2]?`<p class="muted" style="margin:0">${f[2]}</p>`:''}<div style="display:grid;gap:10px;margin-top:6px">${opt.map(([l,v])=>`<button class="btn ${a===v?'primary':''}" type="button" data-act="hAntwort" data-v="${v}" style="min-height:52px">${l}</button>`).join('')}</div></div>
+  <div class="btnrow" style="margin-top:12px;justify-content:space-between"><button class="link" type="button" data-act="hVor">${UI.hs?'Vorherige Frage':'Abbrechen'}</button><button class="link" type="button" data-act="hSkip">Weiß ich nicht</button></div><div style="text-align:center;margin-top:6px"><button class="link" type="button" data-act="hEnde">Später weitermachen</button></div>`; }
+function hAct(a,d){ const h=J().helfer||(J().helfer={}), weiter=()=>{ UI.hs=UI.hs+1>=HF.length?null:UI.hs+1; render(); sto(0); };
+  if (a==='hStart'){ const i=HF.findIndex(f=>h[f[0]]==null); UI.hs=i<0?0:i; render(); sto(0); }
+  else if (a==='hAntwort'){ h[HF[UI.hs][0]]=Number(d.v); scheduleSave(); weiter(); }
+  else if (a==='hSkip'){ delete h[HF[UI.hs][0]]; scheduleSave(); weiter(); }
+  else if (a==='hVor'){ UI.hs=UI.hs?UI.hs-1:null; render(); sto(0); }
+  else if (a==='hEnde'){ UI.hs=null; render(); sto(0); }
+  else if (a==='hBeleg'){ stapel.push([UI.tab,UI.sub]); UI.bMsg=''; UI.bf=beleg({kat:d.z,text:d.x||'',betrag:Number(d.b)||0,datum:S.jahr===new Date().getFullYear()?todayISO():`${S.jahr}-12-31`}); nav({sub:'beleg'}); } }
+
 /* ================= Interaktion ================= */
 const NEU={job,weg,objekt,selbst,kind};
 function lesBeleg(){ const g=i=>$('#'+i), b=UI.bf; if (!g('bKat')) return; b.kat=g('bKat').value; b.betrag=parseNum(g('bBetrag').value); b.datum=g('bDatum').value; b.text=g('bText').value.trim(); b.firma=g('bFirma').value.trim(); b.da=g('bDa').checked; if (g('bAnteil')) b.anteil=g('bAnteil').value.trim()===''?1:Math.min(1,Math.max(0,parseNum(g('bAnteil').value)/100)); if (g('bNd')) b.nd=Math.max(1,parseNum(g('bNd').value)||1); if (g('bPers')) b.person=Number(g('bPers').value); }
 function onInput(e){ const el=e.target;
   if (el.id==='wasBetrag'){ UI.was=Math.max(0,parseNum(el.value)); refresh(); return; }
+  if (el.id==='hq'){ if (UI.hq!==el.value){ UI.hq=el.value; refresh(); } return; }
   if (el.id==='wasArt'){ UI.wasArt=el.value; refresh(); return; }
   if (el.id==='bKat'&&e.type==='change'){ lesBeleg(); UI.bMsg=''; render(); return; }
   const p=el.dataset.p; if (!p) return; const t=el.dataset.t;
@@ -1117,7 +1259,7 @@ function onInput(e){ const el=e.target;
   if (p==='jahr'){ UI.msg=UI.vmMsg=''; UI.confirm=null; }
   if (e.type==='change'&&['sel','seln','chk'].includes(t)){ const y=sy(),id=el.id; render(); sto(y); const n=document.getElementById(id); if (n) n.focus({preventScroll:true}); } else refresh();
   scheduleSave(); }
-function nav(o){ Object.assign(UI,{confirm:null,msg:'',vmMsg:'',arbMsg:'',scan:null,di:null},o); render(); sto(0); }
+function nav(o){ Object.assign(UI,{confirm:null,msg:'',vmMsg:'',arbMsg:'',scan:null,di:null,hs:null},o); render(); sto(0); }
 let stapel=[];
 function onClick(e){
   const tb=e.target.closest('[data-tab]'); if (tb){ stapel=[]; UI.bf=null; UI.bMsg=''; nav({tab:tb.dataset.tab,sub:null}); return; }
@@ -1126,6 +1268,7 @@ function onClick(e){
   if (a==='add'){ const n=NEU[d.kind](); if (d.kind==='objekt') UI.open.add(n.id); if (d.kind==='weg'&&J().p[UI.pers].jobs[0]) n.ziel=J().p[UI.pers].jobs[0].name; getP(S,d.p).push(n); bleib(); scheduleSave(); }
   else if (a==='arm'){ if (UI.sub==='beleg') lesBeleg(); UI.confirm=d.key; bleib(); setTimeout(()=>{ if (UI.confirm===d.key&&S){ UI.confirm=null; if (UI.sub==='beleg') lesBeleg(); bleib(); } },4000); }
   else if (a==='del'){ getP(S,d.p).splice(Number(d.i),1); UI.confirm=null; scheduleSave(); if (d.p==='belege') back(); else bleib(); }
+  else if (/^h[A-Z]/.test(a)) hAct(a,d);
   else if (a==='pers'){ UI.pers=Number(d.v); bleib(); }
   else if (a==='weg'){ UI.weg=d.v; UI.msg=''; bleib(); }
   else if (a==='filter'){ UI.filter=d.v; bleib(); }
@@ -1170,7 +1313,7 @@ document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.targ
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '3';
+const WEBVER = '4';
 const WEB_KEY = 'st.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
