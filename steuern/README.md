@@ -1,4 +1,4 @@
-# Steuern – Web-App (Version 2)
+# Steuern – Web-App (Version 3)
 
 Einkommensteuer verstehen, übers Jahr alles eintragen und als PDF für den Steuerberater oder als ELSTER-Vorlage exportieren. Läuft als Web-App (PWA) auf iPhone und Android, gehostet über GitHub Pages unter `/steuern/`. Im Netz liegt nur der App-Code, die Daten bleiben verschlüsselt auf dem Gerät.
 

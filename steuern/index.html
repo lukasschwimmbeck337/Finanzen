@@ -414,7 +414,7 @@ function rechne(S,Y){
     x.wk=(x.pausch?Math.min(WK_PAUSCH,Math.max(0,brutto)):x.wkEinzeln)+gew;
     if (!brutto && !x.wkGesamt) x.wk=0;
     x.fehlt=Math.max(0,WK_PAUSCH-x.wkEinzeln);
-    x.ein=brutto-x.wk; x.renteEin=nz(q.rente)>0?Math.max(0,nz(q.rente)-102):0;
+    x.ein=brutto-x.wk; const wb=nz(q.rente)+nz(q.bezuege); x.renteEin=Math.max(0,wb-102); // Pauschbetrag § 9a Nr. 3 EStG
     R.p.push(x); R.arbeit+=x.ein; nebenein+=x.renteEin;
   });
   // --- Vermietung
@@ -487,7 +487,7 @@ function rechne(S,Y){
   }
   Object.assign(R,A); R.kapSteuer=kapG;
   R.last=A.est+A.soli+A.kist+kapG;
-  R.lohnVor=lst+soliV+kistV; R.lst=lst; R.soliV=soliV; R.kistV=kistV; R.vz=nz(J.vz);
+  R.lohnVor=Math.ceil(lst-1e-9)+soliV+kistV; /* Lohnsteuer wird auf volle Euro aufgerundet, § 36 Abs. 3 EStG */ R.lst=lst; R.soliV=soliV; R.kistV=kistV; R.vz=nz(J.vz);
   R.vor=R.lohnVor+R.vz+kapV; R.erg=R.vor-R.last;
   R.rv={rvAN,rvAG,kv,pv,alv,ruerup};
   const zb=R.zve; R.grenz=zb>0?(T(zb+1000)-T(zb))/1000:0; R.schnitt=zb>0?R.tarifl/zb:0;
@@ -539,7 +539,7 @@ const objekt=o=>Object.assign({id:uid(),vm:'',name:'',ort:'',anteil:1,miete:0,um
 const selbst=o=>Object.assign({id:uid(),name:'',art:'frei',ein:0,aus:0},o);
 const kind=o=>Object.assign({id:uid(),name:'',geb:'',idnr:'',monate:12,voll:false},o);
 const beleg=o=>Object.assign({id:uid(),kat:'arbeitsmittel',datum:todayISO(),betrag:0,text:'',firma:'',anteil:1,nd:1,person:0,da:true},o);
-const person=o=>{ const p=Object.assign({jobs:[],wege:[],homeoffice:0,dienstkm:0,v8:0,v24:0,kirche:0,gdb:'',rente:0,lohnersatz:0},o); p.jobs=p.jobs.map(job); p.wege=p.wege.map(weg); return p; };
+const person=o=>{ const p=Object.assign({jobs:[],wege:[],homeoffice:0,dienstkm:0,v8:0,v24:0,kirche:0,gdb:'',rente:0,bezuege:0,lohnersatz:0},o); p.jobs=p.jobs.map(job); p.wege=p.wege.map(weg); return p; };
 const jahrNeu=o=>{ const j=Object.assign({veranlagung:'einzel',alleinerziehend:false,pflege:'',freibetrag:false,aufforderung:false,berater:false,vz:0,sonstige:0,notiz:'',p:[],objekte:[],selbst:[],kinder:[],check:{},elster:{},abgegeben:''},o);
   j.p=[person(j.p[0]),person(j.p[1])]; j.objekte=j.objekte.map(objekt); j.selbst=j.selbst.map(selbst); j.kinder=j.kinder.map(kind); j.kapital=Object.assign({abgeben:false,ertraege:0,kest:0,soli:0,kist:0},j.kapital); return j; };
 const stammP=o=>Object.assign({name:'',geb:'',idnr:'',beruf:''},o);
@@ -699,6 +699,7 @@ function anlagen(){
   j.selbst.forEach((s,i)=>{ if (!nz(s.ein)&&!nz(s.aus)) return; const a={frei:'Anlage S',gewerbe:'Anlage G',uebung:'Übungsleiter',ehren:'Ehrenamt'}[s.art]; mk('s'+i,`${a} – ${s.name||'Tätigkeit'}`,[['','Einnahmen',nz(s.ein)],['','Ausgaben',nz(s.aus)],['','Steuerpflichtiger Gewinn',R.s[i]||'0 (steuerfrei)']],s.art==='frei'||s.art==='gewerbe'?'Dazu gehört eine Anlage EÜR.':'Bei Angestellten in Anlage N, sonst Anlage S.'); });
   if (j.kapital.abgeben) mk('kap','Anlage KAP',[['','Kapitalerträge',nz(j.kapital.ertraege)],['','Sparer-Pauschbetrag',SPARER*R.n],['','Einbehaltene Kapitalertragsteuer',nz(j.kapital.kest)],['','Soli darauf',nz(j.kapital.soli)],['','Kirchensteuer darauf',nz(j.kapital.kist)],['','Günstigerprüfung','ankreuzen']],'Zahlen aus der Steuerbescheinigung der Bank übernehmen.');
   R.p.forEach((x,i)=>mk('r'+i,'Anlage R'+(zus?' – '+persName(i):''),[['','Steuerpflichtiger Teil der Rente',nz(j.p[i].rente)]]));
+  R.p.forEach((x,i)=>mk('sb'+i,'Anlage SO'+(zus?' – '+persName(i):''),[['4','Wiederkehrende Bezüge (z. B. Stipendium)',nz(j.p[i].bezuege)]]));
   mk('so','Weitere Einkünfte',[['','Sonstige Einkünfte (z. B. Anlage SO)',nz(j.sonstige)]]);
   mk('vor','Anlage Vorsorgeaufwand',[['4–10','Rentenversicherung, Arbeitnehmeranteil',R.rv.rvAN],['4–10','Rentenversicherung, Arbeitgeberanteil',R.rv.rvAG],['4–10','Basisrente (Rürup)',R.rv.ruerup],['11–42','Krankenversicherung laut Lohnsteuerbescheinigung',R.rv.kv],['11–42','Pflegeversicherung laut Lohnsteuerbescheinigung',R.rv.pv],['11–42','Kranken-/Pflegeversicherung selbst gezahlt',R.kvSelbst],['43–48','Arbeitslosenversicherung',R.rv.alv],['43–48','Haftpflicht',K('haftpflicht')],['43–48','Unfall / Berufsunfähigkeit / Risikoleben',K('unfallbu')],['43–48','Krankenzusatz',K('kvzusatz')]]);
   const kn=K('kirche'); mk('sa','Anlage Sonderausgaben',[['','Kirchensteuer nachgezahlt (minus = erstattet)',kn],['','Spenden und Mitgliedsbeiträge',K('spende')],['','Parteispenden und -beiträge',K('partei')],['','Eigene Erstausbildung',K('studium')]],'Die Kirchensteuer vom Lohn steht schon in Anlage N.');
@@ -802,7 +803,7 @@ kapital(){ const P=jp()+'.kapital',K=J().kapital; return kopf('Kapitalerträge')
 selbst(){ const j=J(),P=jp(); return kopf('Selbständig und Ehrenamt')+`${j.selbst.map((s,i)=>{const p=`${P}.selbst.${i}`; return `<div class="card" style="margin-bottom:12px">${fRow('Tätigkeit',p+'.name','text',{wide:1})}${sRow('Art',p+'.art',[['frei','Freiberuflich'],['gewerbe','Gewerbe'],['uebung','Übungsleiter'],['ehren','Ehrenamt']])}${fRow('Einnahmen',p+'.ein')}${fRow('Ausgaben',p+'.aus')}${oRow('Steuerpflichtig','s'+i,s.art==='uebung'||s.art==='ehren'?`Bis ${eur0(JAHRE[S.jahr][s.art])} steuerfrei`:'','total')}<div class="row" style="justify-content:flex-end">${conf('s'+s.id,P+'.selbst',i,'Löschen')}</div></div>`;}).join('')}
   <div class="card">${add(P+'.selbst','selbst','Tätigkeit hinzufügen')}</div><p class="hint">Umsatzsteuer und Gewerbesteuer rechnet die App nicht. Bei einem Gewerbe klärst du das am besten mit dem Steuerberater.</p>`; },
 
-sonstige(){ const i=UI.pers,P=jp(); return kopf('Weiteres')+persSeg()+`<div class="card">${fRow('Lohnersatz',`${P}.p.${i}.lohnersatz`,'num',{sub:'Elterngeld, Arbeitslosen-, Kurzarbeiter-, Krankengeld'})}${fRow('Rente, steuerpflichtiger Teil',`${P}.p.${i}.rente`,'num',{sub:'Laut Rentenbescheinigung'})}</div>
+sonstige(){ const i=UI.pers,P=jp(); return kopf('Weiteres')+persSeg()+`<div class="card">${fRow('Lohnersatz',`${P}.p.${i}.lohnersatz`,'num',{sub:'Elterngeld, Arbeitslosen-, Kurzarbeiter-, Krankengeld'})}${fRow('Rente, steuerpflichtiger Teil',`${P}.p.${i}.rente`,'num',{sub:'Laut Rentenbescheinigung'})}${fRow('Stipendium, Unterhalt',`${P}.p.${i}.bezuege`,'num',{sub:'Nur wenn steuerpflichtig. 102 € Pauschbetrag zieht die App ab'})}</div>
   <p class="hint">Lohnersatz ist steuerfrei, erhöht aber den Steuersatz für dein übriges Einkommen. BAföG gehört nicht hierher.</p>
   <div class="sec">Für alle</div><div class="card">${fRow('Andere Einkünfte',`${P}.sonstige`,'num',{sub:'Zum Beispiel Verkauf von Krypto oder Gold innerhalb eines Jahres'})}${fRow('Vorauszahlungen',`${P}.vz`,'num',{sub:'Direkt ans Finanzamt gezahlte Einkommensteuer, Soli, Kirchensteuer'})}</div>`; },
 
@@ -1169,7 +1170,7 @@ document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.targ
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '2';
+const WEBVER = '3';
 const WEB_KEY = 'st.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
