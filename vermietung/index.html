@@ -243,6 +243,13 @@ body::before{display:none}
 .lock-inner{margin:auto}
 textarea.code{font-size:16px}
 .empty{padding:16px 14px;color:var(--muted);font-size:14px}
+.paychk{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid var(--line);background:var(--surface);color:transparent;display:grid;place-items:center;cursor:pointer;padding:0}
+.paychk.on{background:var(--pos);border-color:var(--pos);color:#fff}
+.paychk.part{background:var(--warn);border-color:var(--warn)}
+.payrow{gap:12px}
+.payrow .l.go{cursor:pointer}
+.sumhead .iconbtn{font-size:24px;line-height:1;padding:0 10px;color:var(--accent)}
+.sumhead .iconbtn[disabled]{opacity:.3}
 </style>
 
 </head>
@@ -384,7 +391,7 @@ let saveTimer=null, saving=Promise.resolve();
 const UNIT_BLANK = {we:'',lage:'',flaeche:0,zimmer:'',keller:'',stellplatz:'',schluessel:'',
   mieter:'',telefon:'',email:'',bewohner:'',beginn:'',ende:'',
   kalt:0,nk:0,kaution:'',letzteErh:'',zStrom:'',zWasser:'',zHeizung:'',notiz:''};
-const unit = o => Object.assign({id:uid()}, UNIT_BLANK, o, {historie:(o&&o.historie)||[], verlauf:(o&&o.verlauf)||[]});
+const unit = o => Object.assign({id:uid()}, UNIT_BLANK, o, {historie:(o&&o.historie)||[], verlauf:(o&&o.verlauf)||[], zahlungen:(o&&o.zahlungen&&typeof o.zahlungen==='object')?o.zahlungen:{}});
 function defaults(){
   const y=new Date().getFullYear();
   return {
@@ -409,6 +416,7 @@ function normalize(d){
     settings:Object.assign({lockMin:5,exportErh:true}, o.settings||{}),
     erh:Object.assign({}, D.erh, o.erh||{}),
     steuerJahr:o.steuerJahr||D.steuerJahr,
+    zahlStart:o.zahlStart||todayISO().slice(0,7),
     objekte:Array.isArray(o.objekte)?o.objekte:D.objekte};
   out.objekte = out.objekte.map(ob=>({id:ob.id||uid(), name:ob.name||'Objekt', ort:ob.ort||'', typ:ob.typ||'', historie:(ob.historie||[]).map(h=>Object.assign({id:uid(),datum:'',massnahme:'',gewerk:'',firma:'',kosten:0,rechnung:'',garantie:''},h)),
     einheiten:(ob.einheiten||[]).map(u=>{ const x=unit(u); x.id=u.id||x.id;
@@ -416,6 +424,66 @@ function normalize(d){
       x.verlauf=(x.verlauf||[]).map(h=>Object.assign({id:uid(),datum:'',alt:0,neu:0},h));
       return x; })}));
   return out;
+}
+
+/* ================= Mieteingang ================= */
+const ymNow = () => todayISO().slice(0,7);
+function ymAdd(ym,n){ let [y,m]=ym.split('-').map(Number); m+=n; y+=Math.floor((m-1)/12); m=((m-1)%12+12)%12+1; return `${y}-${String(m).padStart(2,'0')}`; }
+const nfMon = new Intl.DateTimeFormat('de-DE',{month:'long',year:'numeric'});
+const monthLabel = ym => { const [y,m]=ym.split('-').map(Number); return nfMon.format(new Date(y,m-1,15)); };
+function rentedIn(u,ym){
+  if (isISO(u.beginn) && u.beginn.slice(0,7)>ym) return false;
+  if (isISO(u.ende) && u.ende.slice(0,7)<ym) return false;
+  return num(u.kalt)>0 || !!u.mieter;
+}
+function sollIn(u,ym){
+  const vs=[...u.verlauf].filter(v=>isISO(v.datum)).sort((a,b)=>b.datum.localeCompare(a.datum));
+  let K=num(u.kalt); for (const v of vs){ if (v.datum.slice(0,7)>ym) K=num(v.alt); else break; }
+  return K+num(u.nk);
+}
+// Status: ok (bezahlt), teil (zu wenig), ueber (überfällig), offen (noch nicht fällig)
+function payStatus(u,ym){
+  const z=u.zahlungen[ym], soll=sollIn(u,ym);
+  if (z && z.ok){ const b=has(z.betrag)?num(z.betrag):soll; return b+0.005<soll ? 'teil' : 'ok'; }
+  const now=ymNow();
+  if (ym<now || (ym===now && new Date().getDate()>3)) return 'ueber';
+  return 'offen';
+}
+const PAYCHIP = {ok:'<span class="chip">Bezahlt</span>', teil:'<span class="chip warn">Teilweise</span>', ueber:'<span class="chip bad">Offen</span>', offen:'<span class="chip" style="background:var(--field);color:var(--muted)">Noch nicht fällig</span>'};
+// Rückstände aus Vormonaten (ab Beginn der Erfassung)
+function payBacklog(){
+  const out=[], now=ymNow();
+  S.objekte.forEach(ob=>ob.einheiten.forEach(u=>{
+    let ym=S.zahlStart; let guard=0;
+    while (ym<now && guard++<240){ if (rentedIn(u,ym)){ const st=payStatus(u,ym); if (st==='ueber'||st==='teil') out.push({ob,u,ym,st,fehlt:sollIn(u,ym)-((u.zahlungen[ym]&&u.zahlungen[ym].ok)?num(has(u.zahlungen[ym].betrag)?u.zahlungen[ym].betrag:0):0)}); } ym=ymAdd(ym,1); }
+  }));
+  return out;
+}
+function payCard(){
+  const ym=UI.payYM||ymNow(); const rows=[]; let soll=0, ist=0, nOk=0, n=0;
+  S.objekte.forEach((ob,oi)=>ob.einheiten.forEach((u,ui)=>{
+    if (!rentedIn(u,ym)) return;
+    const st=payStatus(u,ym), z=u.zahlungen[ym], so=sollIn(u,ym), b=z&&z.ok?(has(z.betrag)?num(z.betrag):so):0;
+    n++; soll+=so; ist+=b; if (st==='ok') nOk++;
+    const paid = z && z.ok;
+    rows.push(`<div class="row payrow"><button class="paychk${paid?' on':''}${st==='teil'?' part':''}" type="button" data-act="payTog" data-u="${u.id}" data-ym="${ym}" aria-pressed="${!!paid}" aria-label="${esc(u.lage||'Einheit')} ${paid?'als offen markieren':'als bezahlt abhaken'}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button>
+      <span class="l go" data-unit="${u.id}"><b>${esc(u.lage||'Einheit')}</b><small>${esc(u.mieter||ob.name)}${S.objekte.length>1?' · '+esc(ob.name):''}</small></span>
+      <span class="r">${fmt(paid?b:so,'eur')}<small>${paid?(st==='teil'?'von '+fmt(so,'eur'):(isISO(z.datum)?'am '+fmtDate(z.datum).slice(0,6):'bezahlt')):(st==='ueber'?'<span class="neg">offen</span>':'fällig bis 3.')}</small></span></div>`);
+  }));
+  const offen=Math.max(0,soll-ist);
+  return `
+  <div class="sec">Mieteingang <span>${nOk} von ${n} bezahlt</span></div>
+  <div class="card">
+    <div class="sumhead"><button class="iconbtn" type="button" data-act="payMonth" data-d="-1" aria-label="Vormonat">‹</button><span>${esc(monthLabel(ym))}</span><button class="iconbtn" type="button" data-act="payMonth" data-d="1" aria-label="Nächster Monat" ${ym>=ymAdd(ymNow(),1)?'disabled':''}>›</button></div>
+    ${rows.join('') || '<div class="empty">In diesem Monat ist nichts vermietet.</div>'}
+    <div class="row total"><span class="l">Eingegangen<small>Soll ${fmt(soll,'eur')} warm</small></span><span class="r">${fmt(ist,'eur')}${offen>0.005?`<small class="neg">offen ${fmt(offen,'eur')}</small>`:'<small>vollständig</small>'}</span></div>
+  </div>
+  <p class="hint" style="margin-bottom:6px">Tippe den Kreis an, sobald die Miete auf dem Konto ist. Einen abweichenden Betrag oder das Datum änderst du in der Wohnung unter „Zahlungen“.</p>`;
+}
+function payBacklogNote(){
+  const b=payBacklog(); if (!b.length) return '';
+  const sum=b.reduce((a,x)=>a+x.fehlt,0);
+  return `<div class="note bad"><span><b>Offen aus Vormonaten: ${fmt(sum,'eur')}</b><br>${b.slice(0,6).map(x=>`${esc(x.u.lage||'Einheit')}${x.u.mieter?' ('+esc(x.u.mieter)+')':''}: ${esc(monthLabel(x.ym))}${x.st==='teil'?' – teilweise':''}`).join('<br>')}${b.length>6?`<br>und ${b.length-6} weitere`:''}</span></div>`;
 }
 
 /* ================= Jahreswerte (Mietbeginn/-ende + Mietverlauf) ================= */
@@ -639,6 +707,9 @@ uebersicht(){
   <h1 class="title">Vermietung ${new Date().getFullYear()}</h1>
   ${backupBanner()}
   ${S.beispiel?`<div class="note info" style="margin:0 0 12px"><span>Das sind Beispielwerte. Importiere deine Daten unter Daten oder überschreibe die Werte direkt.</span><button class="btn small" type="button" data-act="dismissDemo">Okay</button></div>`:''}
+  ${payBacklogNote()}
+  ${payCard()}
+  <div class="sec">Einnahmen</div>
   <section class="card hero">
     <div>
       <div class="lbl">Mieteinnahmen pro Monat · kalt</div>
@@ -750,6 +821,14 @@ einheit(){
     ${fRow('Mietbeginn',`${P}.beginn`,'date')}
     ${fRow('Mietende (befristet)',`${P}.ende`,'date')}
     ${(u.telefon||u.email)?`<div class="row"><span class="l">Kontakt</span><span class="r">${u.telefon?`<a href="tel:${esc(String(u.telefon).replace(/[^\d+]/g,''))}">Anrufen</a>`:''}${u.telefon&&u.email?' · ':''}${u.email?`<a href="mailto:${esc(u.email)}">E-Mail</a>`:''}</span></div>`:''}
+  </div>
+
+  <div class="sec">Zahlungen</div>
+  <div class="card">
+    ${(()=>{ const out=[]; let ym=ymNow(); for (let i=0;i<12;i++){ if (rentedIn(u,ym)){ const z=u.zahlungen[ym], st=payStatus(u,ym), paid=z&&z.ok, ZP=`${P}.zahlungen.${ym}`;
+      out.push(`<div class="item"><div class="item-h"><button class="paychk${paid?' on':''}${st==='teil'?' part':''}" type="button" data-act="payTog" data-u="${u.id}" data-ym="${ym}" aria-pressed="${!!paid}" aria-label="${esc(monthLabel(ym))} abhaken"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></button><span style="flex:1;font-weight:600">${esc(monthLabel(ym))}</span>${PAYCHIP[st]}</div>
+      ${paid?`<div class="grid2"><div><label class="cap" for="i-${ZP.replace(/\./g,'-')}-betrag">Betrag</label>${inp(ZP+'.betrag','numo',{unit:'€',ph:fmtIn(sollIn(u,ym)),label:'Betrag'})}</div><div><label class="cap" for="i-${ZP.replace(/\./g,'-')}-datum">Eingang am</label>${inp(ZP+'.datum','date',{label:'Eingang am'})}</div></div>`:`<span class="hint" style="margin:0">Soll ${fmt(sollIn(u,ym),'eur')} warm</span>`}</div>`); }
+      ym=ymAdd(ym,-1); } return out.join('') || '<div class="empty">Keine vermieteten Monate.</div>'; })()}
   </div>
 
   <div class="sec">Konditionen</div>
@@ -1138,7 +1217,7 @@ function onInput(e){
   else if (t==='seln') v=Number(el.value);
   else v=el.value;
   setP(S,p,v);
-  if (e.type==='change' && (t==='seln'||t==='sel'||p.includes('.historie.')||t==='date'||p==='steuerJahr'||p.startsWith('erh.')||p.endsWith('.lage')||p.endsWith('.name')&&!p.includes('historie'))) { const y=$('#view').scrollTop; render(); $('#view').scrollTop=y; }
+  if (e.type==='change' && (t==='seln'||t==='sel'||p.includes('.historie.')||p.includes('.zahlungen.')||t==='date'||p==='steuerJahr'||p.startsWith('erh.')||p.endsWith('.lage')||p.endsWith('.name')&&!p.includes('historie'))) { const y=$('#view').scrollTop; render(); $('#view').scrollTop=y; }
   else refresh();
   scheduleSave();
 }
@@ -1194,6 +1273,14 @@ function onClick(e){
   else if (a==='copyBackup') copyBackup();
   else if (a==='import') doImport();
   else if (a==='wipe') wipe();
+  else if (a==='payMonth'){ UI.payYM=ymAdd(UI.payYM||ymNow(),Number(b.dataset.d)); render(); }
+  else if (a==='payTog'){
+    const [oi,ui]=findUnit(b.dataset.u); if (oi<0) return; const u=S.objekte[oi].einheiten[ui], ym=b.dataset.ym;
+    if (u.zahlungen[ym] && u.zahlungen[ym].ok) delete u.zahlungen[ym];
+    else u.zahlungen[ym]={ok:true, betrag:'', datum: ym===ymNow()?todayISO():`${ym}-03`};
+    if (ym<S.zahlStart) S.zahlStart=ym;
+    const y=$('#view').scrollTop; render(); $('#view').scrollTop=y; scheduleSave();
+  }
   else if (WEBACT[a]) WEBACT[a](b);
 }
 
@@ -1208,7 +1295,7 @@ document.addEventListener('toggle', e=>{ const d=e.target; if (d.dataset && d.da
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '1';
+const WEBVER = '2';
 const WEB_KEY = 'vm.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

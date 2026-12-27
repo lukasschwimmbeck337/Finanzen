@@ -1,4 +1,4 @@
-# Vermietung – Web-App (Version 1)
+# Vermietung – Web-App (Version 2)
 
 Läuft als Web-App (PWA) auf iPhone und Android, gehostet über GitHub Pages unter `/vermietung/`. Im Netz liegt nur der App-Code, die Daten bleiben verschlüsselt auf dem Gerät.
 
@@ -16,3 +16,9 @@ Läuft als Web-App (PWA) auf iPhone und Android, gehostet über GitHub Pages unt
 - Sicherung = kompletter Tresor als JSON-Datei über das Teilen-Menü. Erinnerung nach 7 Tagen.
 - Sperre nach mehr als 1 Minute im Hintergrund (bei Face ID).
 - Import: `Vermietung-Daten.json` (aus der Excel) oder Backups der Scriptable-Version (`VMB1.…` mit Backup-Passwort).
+
+## Mieteingang (Version 2)
+- Auf der Übersicht: Abhak-Liste je Monat (Pfeile für Vor-/Folgemonat). Ein Tipp auf den Kreis markiert die Warmmiete als eingegangen (Datum = heute).
+- In der Wohnung unter „Zahlungen“: die letzten 12 Monate, mit Betrag (für Teilzahlungen) und Eingangsdatum.
+- Ab dem 4. des Monats gilt eine nicht abgehakte Miete als offen. Rückstände aus Vormonaten stehen rot oben auf der Übersicht (gezählt ab dem ersten Monat mit Erfassung, `zahlStart`).
+- Daten je Einheit in `zahlungen` (`{"2026-12": {ok, betrag, datum}}`). Automatischer Abgleich mit dem Konto ist bewusst nicht eingebaut (keine Internetverbindung der App).
