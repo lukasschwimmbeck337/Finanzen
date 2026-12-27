@@ -1,4 +1,4 @@
-# Steuern – Web-App (Version 4)
+# Steuern – Web-App (Version 5)
 
 Einkommensteuer verstehen, übers Jahr alles eintragen und als PDF für den Steuerberater oder als ELSTER-Vorlage exportieren. Läuft als Web-App (PWA) auf iPhone und Android, gehostet über GitHub Pages unter `/steuern/`. Im Netz liegt nur der App-Code, die Daten bleiben verschlüsselt auf dem Gerät.
 
@@ -24,5 +24,5 @@ Unter „Daten“: JSON mit `{app:'steuern-import', v:1, jahr, stamm, jahrDaten,
 
 ## Jedes Jahr anpassen
 - `JAHRE` im Script: Tarif nach § 32a EStG, Freibeträge, Höchstbeträge, Fristen. 2027 rechnet vorläufig mit den Werten von 2026.
-- `anlagen()`: Zeilennummern der Formulare (Stand 2025).
+- `einfach()`: schlichte Liste für den Steuerberater (nur Angaben). `anlagen()`: ELSTER-Vorlage, Zeilennummern der Formulare (Stand 2025).
 - Bei jeder neuen Version `WEBVER` in `index.html` und `CACHE` in `sw.js` hochzählen.

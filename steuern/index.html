@@ -860,14 +860,14 @@ abgabe(){ const j=J(),A=anlagen(),b=UI.weg==='berater',u=unterlagen(); const fer
   return kopf('Abgabe')+`<div class="seg full" role="group" aria-label="Weg"><button type="button" data-act="weg" data-v="berater" aria-pressed="${b}">Steuerberater</button><button type="button" data-act="weg" data-v="selbst" aria-pressed="${!b}">Selbst machen</button></div>
   <div data-chart="frist"></div>
   <div class="card" style="margin-top:12px">${fRow('Schon abgegeben am',jp()+'.abgegeben','date')}</div><div class="sec">Export</div><div class="card stack">
-   <p class="muted" style="margin:0">${b?'Das PDF enthält alle Angaben, sortiert nach Steuerformularen, mit Belegliste und offenen Punkten.':'Das PDF ist deine Vorlage zum Abtippen in ELSTER, mit den Zeilennummern der Formulare 2025.'}</p>
-   ${cRow('Geschätztes Ergebnis mit ausgeben','settings.schaetzung').replace('class="row"','class="row" style="padding:0 2px;border:0"')}
+   <p class="muted" style="margin:0">${b?'Eine einfache Liste mit allem, was der Steuerberater von dir braucht: deine Daten, Einnahmen und Ausgaben. Ohne Berechnungen und ohne Formularzeilen.':'Das PDF ist deine Vorlage zum Abtippen in ELSTER, mit den Zeilennummern der Formulare 2025.'}</p>
+   ${b?'':cRow('Geschätztes Ergebnis mit ausgeben','settings.schaetzung').replace('class="row"','class="row" style="padding:0 2px;border:0"')}
    <div class="btnrow"><button class="btn primary" type="button" data-act="pdf">PDF erstellen</button><button class="btn" type="button" data-act="csv">CSV</button><button class="btn" type="button" data-act="txt">Als Text kopieren</button></div>
    ${UI.msg?`<div class="note ${UI.bad?'bad':'info'}" style="margin:0" role="status">${esc(UI.msg)}</div>`:''}
    <textarea id="txtOut" class="code" readonly hidden></textarea></div>
   ${b?`<div class="sec">Unterlagen für den Steuerberater</div><div class="card">${u.map(([k,l,s])=>`<div class="row"><label class="l" for="ck-${k}">${l}${s?`<small>${s}</small>`:''}</label><input id="ck-${k}" class="ck" type="checkbox" data-p="${jp()}.check.${k}" data-t="chk" ${j.check[k]?'checked':''}></div>`).join('')}</div>
   <div class="sec">Steuerberater</div><div class="card">${fRow('Name / Kanzlei','stamm.stb','text',{wide:1})}${fRow('E-Mail','stamm.stbMail','text',{wide:1})}</div>
-  <div class="card stack" style="margin-top:12px"><label class="cap" for="i-notiz" style="margin:0">Fragen oder Hinweise an den Steuerberater (stehen im PDF)</label><textarea id="i-notiz" class="in" data-p="${jp()}.notiz" data-t="text">${esc(j.notiz)}</textarea><div class="btnrow"><button class="btn" type="button" data-act="mail">E-Mail-Text kopieren</button></div></div>
+  <div class="card stack" style="margin-top:12px"><label class="cap" for="i-notiz" style="margin:0">Fragen an den Steuerberater (stehen am Ende im PDF)</label><textarea id="i-notiz" class="in" data-p="${jp()}.notiz" data-t="text">${esc(j.notiz)}</textarea><div class="btnrow"><button class="btn" type="button" data-act="mail">E-Mail-Text kopieren</button></div></div>
   <p class="hint">Bei „PDF erstellen“ öffnet sich das Teilen-Menü. Dort kannst du direkt Mail wählen oder die Datei sichern. Das PDF ist nicht verschlüsselt. Viele Kanzleien haben ein sicheres Portal, frag danach.</p>`
   :`<div class="sec">So gehst du vor</div><div class="card law"><div class="item body" style="display:block"><ol><li>Konto auf <a href="https://www.elster.de" style="color:var(--accent)">elster.de</a> anlegen. Der Aktivierungsbrief kommt per Post und braucht oft ein bis zwei Wochen.</li><li>„Bescheinigungen“ abrufen (Belegabruf). Lohn und Versicherungen füllen sich dann von selbst.</li><li>Einkommensteuererklärung ${S.jahr} öffnen und die Anlagen unten auswählen.</li><li>Werte übertragen, prüfen lassen, absenden. Belege nur auf Nachfrage schicken.</li></ol></div></div>
   <div class="sec">Deine Anlagen <span style="text-transform:none;letter-spacing:0">${fertig} von ${A.length} übertragen</span></div>
@@ -893,11 +893,11 @@ daten(){ const L=LOCKS||{}, lb=num(S.settings.lastBackup), how=L.prf?'Face ID (P
 };
 
 /* ================= Export ================= */
-const dateiName=(ext)=>`Steuerunterlagen-${S.jahr}${ECHT?'-Beispiel':''}.${ext}`;
+const dateiName=(ext)=>`${fuerBerater()?'Steuerunterlagen':'ELSTER-Vorlage'}-${S.jahr}${ECHT?'-Beispiel':''}.${ext}`;
 const ergZeile=()=>`${R.erg>=0?'Erstattung':'Nachzahlung'} etwa ${eur0(Math.abs(R.erg))}`;
 function offen(){ const a=[]; S.belege.filter(b=>jahrVon(b)===S.jahr&&!b.da).forEach(b=>a.push('Beleg fehlt: '+(b.text||KAT[b.kat][0])+' ('+eur(nz(b.betrag))+')')); unterlagen().filter(u=>!J().check[u[0]]).forEach(u=>a.push('Noch nicht abgehakt: '+u[1])); if (!S.stamm.p[0].idnr) a.push('Steuer-ID fehlt'); return a; }
-function alsText(){ compute(); let t=`Steuerunterlagen ${S.jahr}${ECHT?' (Beispiel)':''}\n`; anlagen().forEach(a=>{ t+=`\n${a.t}\n`; a.rows.forEach(r=>{ t+=`  ${r[1]}${r[0]?` (Zeile ${r[0]})`:''}: ${wert(r[2])}\n`; }); }); const l=belegListe(); if (l.length){ t+='\nBelege\n'; l.forEach(({b,v})=>{ t+=`  ${fmtDate(b.datum)} ${KAT[b.kat][0]}: ${b.text||'–'}${b.firma?', '+b.firma:''}: ${eur(v)}${Math.abs(v-nz(b.betrag))>.01?' (von '+eur(nz(b.betrag))+')':''}\n`; }); } if (S.settings.schaetzung&&!R.leer) t+=`\nEigene Schätzung: ${ergZeile()}\n`; return t; }
-function alsCsv(){ compute(); const c=v=>typeof v==='number'?(Math.round(v*100)/100).toFixed(2).replace('.',','):`"${String(v??'').replace(/^([=+@\-])/,"'$1").replace(/"/g,'""')}"`; const z=[['Bereich','Zeile (Formular 2025)','Bezeichnung','Wert']]; anlagen().forEach(a=>a.rows.forEach(r=>z.push([a.t,r[0],r[1],r[2]]))); z.push([],['Datum','Kategorie','Beschreibung','Firma','Betrag','Davon steuerlich '+S.jahr,'Beleg vorhanden']); belegListe().forEach(({b,v})=>z.push([fmtDate(b.datum),KAT[b.kat][0],b.text,b.firma,nz(b.betrag),v,b.da?'ja':'nein'])); return '\ufeff'+z.map(r=>r.map(c).join(';')).join('\r\n'); }
+function alsText(){ compute(); if (fuerBerater()) return einfachText(); let t=`Steuerunterlagen ${S.jahr}${ECHT?' (Beispiel)':''}\n`; anlagen().forEach(a=>{ t+=`\n${a.t}\n`; a.rows.forEach(r=>{ t+=`  ${r[1]}${r[0]?` (Zeile ${r[0]})`:''}: ${wert(r[2])}\n`; }); }); const l=belegListe(); if (l.length){ t+='\nBelege\n'; l.forEach(({b,v})=>{ t+=`  ${fmtDate(b.datum)} ${KAT[b.kat][0]}: ${b.text||'–'}${b.firma?', '+b.firma:''}: ${eur(v)}${Math.abs(v-nz(b.betrag))>.01?' (von '+eur(nz(b.betrag))+')':''}\n`; }); } if (S.settings.schaetzung&&!R.leer) t+=`\nEigene Schätzung: ${ergZeile()}\n`; return t; }
+function alsCsv(){ compute(); const c=v=>typeof v==='number'?(Math.round(v*100)/100).toFixed(2).replace('.',','):`"${String(v??'').replace(/^([=+@\-])/,"'$1").replace(/"/g,'""')}"`; if (fuerBerater()) return '\ufeff'+einfachCsv().map(r=>r.map(c).join(';')).join('\r\n'); const z=[['Bereich','Zeile (Formular 2025)','Bezeichnung','Wert']]; anlagen().forEach(a=>a.rows.forEach(r=>z.push([a.t,r[0],r[1],r[2]]))); z.push([],['Datum','Kategorie','Beschreibung','Firma','Betrag','Davon steuerlich '+S.jahr,'Beleg vorhanden']); belegListe().forEach(({b,v})=>z.push([fmtDate(b.datum),KAT[b.kat][0],b.text,b.firma,nz(b.betrag),v,b.da?'ja':'nein'])); return '\ufeff'+z.map(r=>r.map(c).join(';')).join('\r\n'); }
 
 const wb=ch=>{ const c=ch.codePointAt(0); if (c===0x2212) return 0x96; if (WIN[c]!=null) return WIN[c]; return c<256?c:0x3F; };
 const tw=(s,b,z)=>{ let w=0; for(const ch of String(s)) w+=(b?PW.b:PW.r)[wb(ch)]||556; return w*z/1000; };
@@ -908,36 +908,47 @@ function buildPdf(){
   const f2=v=>v.toFixed(2);
   const T=(s,x,yy,q={})=>{ const z=q.size||9.5,b=!!q.bold,w=tw(s,b,z); ops.push(`BT /${b?'F2':'F1'} ${z} Tf ${q.color||C.ink} rg ${f2(q.align==='right'?x-w:x)} ${f2(yy)} Td ${ps(s)} Tj ET`); };
   const Rf=(x,yy,w,h,c)=>ops.push(`${c} rg ${f2(x)} ${f2(yy)} ${f2(w)} ${f2(h)} re f`), L=(yy,c=C.line,w=.6)=>ops.push(`${c} RG ${w} w ${M} ${f2(yy)} m ${W-M} ${f2(yy)} l S`);
-  const page=()=>{ ops=[]; pages.push(ops); y=H-M; if (pages.length>1){ T(`Steuerunterlagen ${Y}${S.stamm.p[0].name?' · '+S.stamm.p[0].name:''}`,M,y,{size:8.5,color:C.muted}); y-=22; } };
+  const page=()=>{ ops=[]; pages.push(ops); y=H-M; if (pages.length>1){ T(`${fuerBerater()?'Steuerunterlagen':'ELSTER-Vorlage'} ${Y}${S.stamm.p[0].name?' · '+S.stamm.p[0].name:''}`,M,y,{size:8.5,color:C.muted}); y-=22; } };
   const need=h=>{ if (y-h<M+24){ page(); if (cur){ T(cur+' (Fortsetzung)',M,y-8,{size:9,color:C.muted}); y-=20; } } };
   const titel=(t,h=70)=>{ cur=''; need(h); y-=14; Rf(M,y-5,3,14,C.acc); T(t,M+10,y-2,{size:12.5,bold:true}); y-=16; cur=t; };
   // cols: [Titel, x, Breite, rechts?]
   const tabelle=(cols,rows)=>{ const kopfz=()=>{ Rf(M,y-17,W-2*M,17,C.soft); cols.forEach(c=>T(c[0],c[3]?c[1]+c[2]:c[1],y-11.5,{size:8,bold:true,color:C.muted,align:c[3]?'right':'left'})); y-=17; }; kopfz();
     rows.forEach(r=>{ const b=!!r.fett, z=cols.map((c,i)=>umbruch(r[i]??'',c[2],9,b)), h=Math.max(...z.map(x=>x.length))*11.5+7; const n=pages.length; need(h); if (pages.length!==n) kopfz(); z.forEach((ls,i)=>ls.forEach((t,k)=>T(t,cols[i][3]?cols[i][1]+cols[i][2]:cols[i][1],y-12-k*11.5,{size:9,bold:b,color:i===0&&cols[0][0]==='Zeile'?C.muted:C.ink,align:cols[i][3]?'right':'left'}))); y-=h; L(y); }); y-=6; };
   const absatz=(t,q={})=>umbruch(t,W-2*M,q.size||9.5,q.bold).forEach(l=>{ need(14); T(l,M,y-10,q); y-=13; });
+  const ende=()=>{ pages.forEach((p,i)=>{ ops=p; L(M-4,C.line,.5); T(`Erstellt am ${fmtDate(todayISO())}`,M,M-17,{size:8,color:C.muted}); T(`Seite ${i+1} von ${pages.length}`,W-M,M-17,{size:8,color:C.muted,align:'right'}); }); return pdfDatei(pages,W,H,`${fuerBerater()?'Steuerunterlagen':'ELSTER-Vorlage'} ${Y}`); };
   page();
-  T(`Steuerunterlagen ${Y}`,M,y-14,{size:24,bold:true}); y-=34; T((ECHT?'BEISPIEL, keine echten Daten · ':'')+[S.stamm.p[0].name,J().veranlagung==='zusammen'?S.stamm.p[1].name:''].filter(Boolean).join(' und '),M,y,{size:11,color:C.muted}); y-=14;
-  if (S.stamm.stb){ T('Für: '+S.stamm.stb,M,y-3,{size:10,color:C.muted}); y-=16; }
+  if (fuerBerater()){ // schlichte Liste, nur eigene Angaben
+    T(`Meine Unterlagen für die Steuererklärung ${Y}`,M,y-12,{size:17,bold:true}); y-=30; if (ECHT){ T('BEISPIEL, keine echten Daten',M,y,{size:10,color:C.muted}); y-=14; }
+    const kopf=(t,h)=>{ cur=''; need(h); y-=14; T(t,M,y-2,{size:12,bold:true}); y-=9; L(y,C.ink,.7); cur=t; };
+    const zeile=(z,b)=>{ const u=z.map(c=>umbruch(c[0]??'',c[2],10,b)), h=Math.max(...u.map(x=>x.length))*12.5+5; need(h); u.forEach((ls,i)=>ls.forEach((t,k)=>T(t,z[i][3]?z[i][1]+z[i][2]:z[i][1],y-12-k*12.5,{size:10,bold:b,align:z[i][3]?'right':'left'}))); y-=h; };
+    einfach().forEach(a=>{ kopf(a.t,a.kv?Math.min(200,34+a.kv.length*18):70);
+      (a.kv||[]).forEach(r=>zeile(typeof r[1]==='number'?[[r[0],M,330],[eur(r[1]),M+340,W-2*M-340,1]]:[[r[0],M,240],[String(r[1]),M+250,W-2*M-250,1]]));
+      (a.li||[]).forEach((r,i)=>{ if (i===a.li.length-1&&a.summe!=null) need(50); zeile([[r[0],M,140],[r[1],M+148,210],[r[2],M+366,56],[eur(r[3]),M+424,W-2*M-424,1]]); }); if (a.summe!=null) zeile([['Summe',M,140],[eur(a.summe),M+340,W-2*M-340,1]],true);
+      (a.pt||[]).forEach(p=>zeile([['-  '+p,M,W-2*M]])); y-=4; });
+    const fr=J().notiz.trim(); if (fr){ kopf('Meine Fragen',50); y-=2; umbruch(fr,W-2*M,10).forEach(l=>zeile([[l,M,W-2*M]])); }
+    return ende(); }
+  T(`ELSTER-Vorlage ${Y}`,M,y-14,{size:24,bold:true}); y-=34; T((ECHT?'BEISPIEL, keine echten Daten · ':'')+[S.stamm.p[0].name,J().veranlagung==='zusammen'?S.stamm.p[1].name:''].filter(Boolean).join(' und '),M,y,{size:11,color:C.muted}); y-=14;
   if (S.settings.schaetzung&&!R.leer){ y-=8; Rf(M,y-58,W-2*M,58,C.soft); [[R.erg>=0?'Erwartete Erstattung':'Erwartete Nachzahlung',eur0(Math.abs(R.erg))],['Zu versteuerndes Einkommen',eur0(R.zve)],['Steuer insgesamt',eur0(R.last)],['Schon gezahlt',eur0(R.vor)]].forEach((k,i)=>{ const x=M+12+i*124; T(k[0],x,y-20,{size:8,color:C.muted}); T(k[1],x,y-41,{size:15,bold:true}); }); y-=70; T('Eigene Schätzung mit der App. Vereinfachte Rechnung ohne Gewähr.',M,y,{size:8,color:C.muted}); y-=6; }
-  const nt=J().notiz.trim(); if (nt){ titel('Fragen und Hinweise'); absatz(nt); y-=4; }
   const A=anlagen(), zc=[['Zeile',M+8,48],['Angabe',M+62,300],['Wert',M+372,W-2*M-380,1]];
   A.forEach(a=>{ titel(a.t); tabelle(zc,a.rows.map(r=>{ const z=[r[0],r[1],wert(r[2])]; z.fett=/^(Summe|Überschuss|Werbungskosten zusammen|Steuerpflichtiger Gewinn)/.test(r[1]); return z; })); });
   const js=J().p.slice(0,R.n).flatMap(p=>p.jobs); if (js.length){ titel('Arbeitgeber'); tabelle([['Arbeitgeber',M+8,190],['Klasse',M+206,40],['Brutto',M+250,80,1],['Lohnsteuer',M+336,80,1],['Kirchensteuer',M+420,W-2*M-428,1]],js.map(j=>[j.name||'–',({1:'I',2:'II',3:'III',4:'IV','4F':'IV F',5:'V',6:'VI'})[j.klasse]||'',eur(nz(j.brutto)),eur(nz(j.lst)),eur(nz(j.kist))])); }
   const l=belegListe(); if (l.length){ titel('Belegliste'); const g={}; l.forEach(x=>(g[x.b.kat]=g[x.b.kat]||[]).push(x)); const rows=[]; Object.keys(g).forEach(k=>{ g[k].forEach(({b,v})=>rows.push([fmtDate(b.datum),KAT[k][0],[b.text,b.firma].filter(Boolean).join(', ')+(b.da?'':' (Beleg fehlt)'),eur(nz(b.betrag)),eur(v)])); if (g[k].length>1){ const s=['','Summe '+KAT[k][0],'',eur(g[k].reduce((a,x)=>a+nz(x.b.betrag),0)),eur(g[k].reduce((a,x)=>a+x.v,0))]; s.fett=1; rows.push(s); } }); tabelle([['Datum',M+8,54],['Kategorie',M+66,118],['Beschreibung',M+190,160],['Betrag',M+354,66,1],['Zählt '+Y,M+426,W-2*M-434,1]],rows); }
   const of=offen(); if (of.length){ titel('Offene Punkte',40); of.forEach(t=>absatz('•  '+t)); }
   y-=8; absatz('Zeilennummern beziehen sich auf die Formulare 2025.',{size:8,color:C.muted});
-  pages.forEach((p,i)=>{ ops=p; L(M-4,C.line,.5); T(`Erstellt am ${fmtDate(todayISO())}`,M,M-17,{size:8,color:C.muted}); T(`Seite ${i+1} von ${pages.length}`,W-M,M-17,{size:8,color:C.muted,align:'right'}); });
+  return ende();
+}
+function pdfDatei(pages,W,H,titel){
   const objs=[],ad=s=>objs.push(s); ad('<< /Type /Catalog /Pages 2 0 R >>'); ad(''); ad('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); ad('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const kids=pages.map(p=>{ const c=p.join('\n'), ci=ad(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`); return ad(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${ci} 0 R >>`); });
   objs[1]=`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>`;
   let out='%PDF-1.4\n'; const off=[]; objs.forEach((s,i)=>{ off.push(out.length); out+=`${i+1} 0 obj\n${s}\nendobj\n`; }); const xr=out.length;
-  return out+`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Title ${ps('Steuerunterlagen '+Y)} >> >>\nstartxref\n${xr}\n%%EOF`;
+  return out+`xref\n0 ${objs.length+1}\n0000000000 65535 f \n`+off.map(x=>String(x).padStart(10,'0')+' 00000 n \n').join('')+`trailer\n<< /Size ${objs.length+1} /Root 1 0 R /Info << /Title ${ps(titel)} >> >>\nstartxref\n${xr}\n%%EOF`;
 }
 function sichern(name,data,mime){ // Teilen-Menü auf dem Handy, sonst Download
   shareOrDownload(new Blob([data],{type:mime}),name).then(ok=>melde(ok?`${name} ist fertig.`:'Abgebrochen. Du kannst es jederzeit noch einmal versuchen.')); }
 const melde=(t,b)=>{ UI.msg=t; UI.bad=!!b; if (!S) return; const y=sy(); render(); sto(y); };
 function kopiere(t,ok){ const zeig=()=>{ UI.msg='Kopieren ging nicht. Markiere den Text unten und kopiere ihn.'; UI.bad=true; render(); const x=$('#txtOut'); if (x){ x.hidden=false; x.value=t; x.focus(); x.select(); } }; const p=navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject(); p.then(()=>{ UI.msg=ok; UI.bad=false; const y=sy(); render(); sto(y); },zeig); }
-const mailText=()=>`Betreff: Unterlagen Einkommensteuer ${S.jahr}${S.stamm.p[0].name?' – '+S.stamm.p[0].name:''}\n\nGuten Tag${S.stamm.stb?' '+S.stamm.stb:''},\n\nim Anhang finden Sie meine Unterlagen für die Einkommensteuererklärung ${S.jahr}. Die Angaben sind nach Anlagen sortiert, die Belegliste steht am Ende. Originalbelege reiche ich gern nach, wenn Sie sie brauchen.\n\nBitte sagen Sie mir kurz, ob noch etwas fehlt.\n\nViele Grüße\n${S.stamm.p[0].name}`;
+const mailText=()=>`Betreff: Unterlagen Einkommensteuer ${S.jahr}${S.stamm.p[0].name?' – '+S.stamm.p[0].name:''}\n\nGuten Tag${S.stamm.stb?' '+S.stamm.stb:''},\n\nim Anhang finden Sie meine Unterlagen für die Einkommensteuererklärung ${S.jahr}. Ich habe meine Einnahmen und Ausgaben in einer Liste zusammengestellt. Die Belege reiche ich gern nach, wenn Sie sie brauchen.\n\nBitte sagen Sie mir kurz, ob noch etwas fehlt.\n\nViele Grüße\n${S.stamm.p[0].name}`;
 
 /* ================= Import aus der Vermietungs-App ================= */
 // Liest nur. Im selben Browser liegt der verschlüsselte Tresor der Vermietungs-App, sonst kommt er als Sicherungsdatei.
@@ -1105,6 +1116,31 @@ function scanView(){ const s=UI.scan||{}; const f=s.fehler?`<div class="note bad
 document.addEventListener('click',e=>{ if (e.target.dataset&&e.target.dataset.foto) fotoBis=Date.now()+5*60000; },true);
 document.addEventListener('cancel',e=>{ if (e.target.dataset&&e.target.dataset.foto) fotoBis=0; },true);
 document.addEventListener('change',e=>{ if (e.target.dataset&&e.target.dataset.foto&&e.target.files[0]&&S) scStart(e.target.files[0]); });
+
+/* ================= Zusammenstellung für den Steuerberater ================= */
+// Nur Angaben, keine Berechnungen, keine Formularzeilen. {t, kv:[[Bezeichnung, Wert]]} oder {t, li:[[Art, Beschreibung, Datum, Betrag]], summe}
+const LAIE={studium:'Studium',fortbildung:'Studium / Weiterbildung',wksonst:'Sonstiges',spende:'Spende',handwerker:'Handwerker, nur Arbeitskosten',dienst:'Hilfe im Haushalt',unfallbu:'Unfall, BU, Risikoleben',haftpflicht:'Haftpflicht',kvbasis:'Krankenversicherung selbst gezahlt',umzug:'Umzug für den Beruf',kirche:'Kirchensteuer'};
+function einfach(){
+  const A=[], j=J(), st=S.stamm, zus=j.veranlagung==='zusammen', ps=zus?[0,1]:[0], wer=i=>zus?' – '+persName(i):'', km=v=>nfN.format(nz(v))+' km', tg=v=>nfN.format(nz(v))+(nz(v)===1?' Tag':' Tage'), ja=v=>v?String(v):'';
+  const kv=(t,rows)=>{ rows=rows.filter(r=>r&&r[1]!=null&&r[1]!==''&&r[1]!==0); if (rows.length) A.push({t,kv:rows}); };
+  ps.forEach(i=>{ const p=st.p[i],q=j.p[i]; kv(i?'Partner/in':'Persönliche Daten',[['Name',p.name],['Geburtsdatum',fmtDate(p.geb)],['Steuer-ID',p.idnr],['Beruf',p.beruf],...(i?[]:[['Adresse',[st.strasse,st.ort].filter(Boolean).join(', ')],['Finanzamt',st.finanzamt],['Steuernummer',st.stnr],['Familienstand für die Steuer',zus?'verheiratet, gemeinsame Erklärung':'Einzelerklärung']]),['Kirchensteuer',nz(q.kirche)?`ja (${nfP.format(q.kirche)})`:'nein'],['Behinderung',q.gdb==='H'?'hilflos oder blind':q.gdb?'Grad '+q.gdb:''],i?null:['Ich pflege jemanden',j.pflege?`Pflegegrad ${j.pflege==='4'?'4 oder 5':j.pflege}`:'']]); });
+  j.kinder.forEach((k,i)=>kv('Kind '+(i+1),[['Name',k.name],['Geburtsdatum',fmtDate(k.geb)],['Steuer-ID',k.idnr],['Kindergeld bekommen',`${nfN.format(nz(k.monate))} Monate`],['Alleinerziehend',!i&&!zus&&j.alleinerziehend?'ja':'']]));
+  ps.forEach(i=>{ const q=j.p[i]; q.jobs.forEach((b,k)=>kv(`Arbeitgeber${q.jobs.length>1?' '+(k+1):''}${wer(i)}`,[['Name',b.name],['Steuerklasse',({1:'I',2:'II',3:'III',4:'IV','4F':'IV mit Faktor',5:'V',6:'VI'})[b.klasse]],...SCF.map(([f,l,n])=>[`${l.replace(/\u00ad/g,'')} (Nr. ${n})`,nz(b[f])])])); 
+    kv('Arbeitsweg und Homeoffice'+wer(i),[...q.wege.flatMap(w=>[['Arbeitsort',w.ziel||'–'],['Entfernung, einfache Strecke',km(w.km)],['Hingefahren an',tg(w.tage)],['Verkehrsmittel',{auto:'Auto',bahn:'Bus und Bahn',rad:'Rad oder zu Fuß'}[w.mittel]],['Ticketkosten im Jahr',w.mittel==='bahn'?nz(w.oepnv):0]]),['Homeoffice',nz(q.homeoffice)?tg(q.homeoffice):''],['Dienstfahrten mit eigenem Auto, hin und zurück',nz(q.dienstkm)?km(q.dienstkm):''],['Dienstreisen über 8 Stunden, auch An- und Abreise',nz(q.v8)?tg(q.v8):''],['Dienstreisen, ganze Tage',nz(q.v24)?tg(q.v24):'']]); });
+  j.objekte.forEach((o,i)=>{ const man=o.afaManuell!==''&&o.afaManuell!=null; kv(`Vermietung: ${o.name||'Objekt '+(i+1)}`,[['Adresse',o.ort],['Mein Anteil',nz(o.anteil)<1?nfP.format(nz(o.anteil)):''],['Kaltmiete erhalten',nz(o.miete)],['Nebenkosten von Mietern erhalten',nz(o.umlagen)],['Sonstige Einnahmen',nz(o.sonstE)],['Wert des Gebäudes ohne Grundstück',nz(o.gebaeude)],['Vermietet in diesem Jahr',nz(o.afaMonate)<12&&nz(o.gebaeude)?`${nfN.format(nz(o.afaMonate))} Monate`:''],['Abschreibung laut Vorjahr',man?nz(o.afaManuell):0],['Zinsen für den Kredit',nz(o.zinsen)],['Kosten für die Kreditaufnahme',nz(o.geldbesch)],['Reparaturen',nz(o.erhalt)],['Reparaturen aus Vorjahren, Anteil dieses Jahr',nz(o.erhaltVert)],['Laufende Kosten (Grundsteuer, Wasser, Müll, Heizung, Versicherung)',nz(o.nk)],['Verwaltung und Bankgebühren',nz(o.verw)],['Sonstige Kosten',nz(o.sonstK)]]); });
+  j.selbst.forEach((s,i)=>kv(`${{frei:'Freiberufliche Tätigkeit',gewerbe:'Gewerbe',uebung:'Tätigkeit als Übungsleiter',ehren:'Ehrenamt'}[s.art]}`,[['Was',s.name],['Einnahmen',nz(s.ein)],['Ausgaben',nz(s.aus)]]));
+  if (j.kapital.abgeben) kv('Aktien, Fonds, Zinsen',[['Erträge',nz(j.kapital.ertraege)],['Einbehaltene Kapitalertragsteuer',nz(j.kapital.kest)],['Einbehaltener Soli',nz(j.kapital.soli)],['Einbehaltene Kirchensteuer',nz(j.kapital.kist)]]);
+  kv('Weitere Einnahmen',[...ps.flatMap(i=>[['Stipendium oder Unterhalt'+wer(i),nz(j.p[i].bezuege)],['Rente'+wer(i),nz(j.p[i].rente)],['Elterngeld, Arbeitslosengeld, Krankengeld usw.'+wer(i),nz(j.p[i].lohnersatz)]]),['Andere Einkünfte',nz(j.sonstige)]]);
+  kv('Schon ans Finanzamt gezahlt',[['Vorauszahlungen',nz(j.vz)]]);
+  [['Ausgaben für den Beruf',['arbeitsmittel','gewerkschaft','verband','reise','bewerbung','umzug','telefon','wksonst']],['Ausgaben für Studium und Weiterbildung',['studium','fortbildung']],['Versicherungen',['haftpflicht','unfallbu','kvzusatz','kvbasis','ruerup']],['Spenden',['spende','partei']],['Kirchensteuer nachgezahlt',['kirche']],['Krankheitskosten',['krankheit']],['Handwerker und Hilfe im Haushalt',['handwerker','dienst','minijob']],['Kinderbetreuung und Schule',['kinderbetreuung','schulgeld']]].forEach(([t,ks])=>{
+    const l=R.belege.filter(x=>ks.includes(x.b.kat)).sort((a,b)=>ks.indexOf(a.b.kat)-ks.indexOf(b.b.kat)||String(a.b.datum).localeCompare(b.b.datum)); if (!l.length) return;
+    const li=l.map(({b})=>{ const ant=b.anteil===''||b.anteil==null?1:nz(b.anteil), z=[[b.text,b.firma].filter(Boolean).join(', '),ant<1?`beruflich genutzt zu ${nfP.format(ant)}`:'',nz(b.nd)>1&&nz(b.betrag)>GWG?`Nutzung ${nfN.format(nz(b.nd))} Jahre`:'',b.da||/ohne beleg/i.test(b.text)?'':'kein Beleg'].filter(Boolean).join('; '); return [(LAIE[b.kat]||KAT[b.kat][0])+(zus&&PERSOENLICH.has(KAT[b.kat][1])?wer(b.person||0):''),z,/^erkl/.test(b.id)?'':fmtDate(b.datum),nz(b.betrag)]; });
+    A.push({t,li,summe:li.length>1?li.reduce((a,x)=>a+x[3],0):null}); });
+  const da=unterlagen().filter(u=>j.check[u[0]]).map(u=>u[1]); if (da.length) A.push({t:'Diese Unterlagen lege ich bei',pt:da});
+  return A; }
+const fuerBerater=()=>UI.weg==='berater';
+function einfachText(){ let t=`Meine Unterlagen für die Steuererklärung ${S.jahr}${ECHT?' (Beispiel)':''}\n`; einfach().forEach(a=>{ t+=`\n${a.t}\n`; (a.kv||[]).forEach(r=>t+=`  ${r[0]}: ${wert(r[1])}\n`); (a.li||[]).forEach(r=>t+=`  ${r[2]?r[2]+' ':''}${r[0]}${r[1]?': '+r[1]:''}: ${eur(r[3])}\n`); if (a.summe!=null) t+=`  Summe: ${eur(a.summe)}\n`; (a.pt||[]).forEach(p=>t+=`  - ${p}\n`); }); const n=J().notiz.trim(); if (n) t+=`\nFragen\n  ${n.replace(/\n/g,'\n  ')}\n`; return t; }
+function einfachCsv(){ const z=[['Bereich','Bezeichnung','Beschreibung','Datum','Wert']]; einfach().forEach(a=>{ (a.kv||[]).forEach(r=>z.push([a.t,r[0],'','',r[1]])); (a.li||[]).forEach(r=>z.push([a.t,r[0],r[1],r[2],r[3]])); (a.pt||[]).forEach(p=>z.push([a.t,p,'','',''])); }); return z; }
 
 /* ================= Ausgaben-Helfer: Fragen und Suche ================= */
 // Ziel z: Belegkategorie (KAT) oder '@seite'. n = was man dafür braucht.
@@ -1313,7 +1349,7 @@ document.addEventListener('change',async e=>{ if (e.target.id==='vmFile'&&e.targ
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
        dev  = Geräteschlüssel (nicht exportierbar, IndexedDB)
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
-const WEBVER = '4';
+const WEBVER = '5';
 const WEB_KEY = 'st.web.v3';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
