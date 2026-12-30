@@ -268,6 +268,7 @@ input[type=range].split::-moz-range-track{background:linear-gradient(to right,va
 /* Diagramm */
 .chart svg{display:block;width:100%;height:auto;overflow:visible}
 .chart text{fill:var(--muted);font:500 10px var(--font)}
+.planseg{flex:none;margin-bottom:4px}.planinfo .btn{white-space:nowrap}
 .seg{display:inline-flex;background:var(--surface2);border-radius:11px;padding:3px}
 .seg button{border:0;background:none;padding:7px 13px;border-radius:9px;font-size:14px;font-weight:600;color:var(--muted);cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
@@ -503,6 +504,11 @@ function migrateMiete(m,gehalt,def){
   out.p2 = {name:'Partner/in', netto:Math.round(n1*Math.max(0,f-1)*100)/100};
   return out;
 }
+function bindPlan(T){
+  T = T || S; if (!T || !T.plans) return;
+  if (UI.plan!=='zukunft' || !T.plans.zukunft) UI.plan='jetzt';
+  const P = T.plans[UI.plan]; T.netto=P.netto; T.budget=P.budget; T.sparen=P.sparen;
+}
 function normalize(d){
   const D = defaults(), o = (d && typeof d==='object') ? d : {};
   const out = {v:1, beispiel:!!o.beispiel, stand:o.stand||D.stand,
@@ -516,7 +522,14 @@ function normalize(d){
     gehalt:Array.isArray(o.gehalt)?o.gehalt:D.gehalt,
     zins:migrateZins(o.zins, o.fonds, D.zins),
   };
-  out.budget.forEach(g=>{ g.items = (g.items||[]).map(i=>Object.assign({id:uid(),name:'',betrag:0,freq:'Monatlich'},i)); });
+  // Pläne: „jetzt“ und optional „zukunft“, je mit eigenem Netto, Budget und Sparplan
+  const normPlan = (p,dflt) => { const b = Array.isArray(p.budget)?p.budget:JSON.parse(JSON.stringify(dflt.budget));
+    b.forEach(g=>{ g.items = (g.items||[]).map(i=>Object.assign({id:uid(),name:'',betrag:0,freq:'Monatlich'},i)); });
+    return {netto:Object.assign({}, dflt.netto, p.netto||{}), budget:b, sparen:Object.assign({}, dflt.sparen, p.sparen||{})}; };
+  const op = (o.plans && typeof o.plans==='object') ? o.plans : null;
+  out.plans = {jetzt: normPlan(op && op.jetzt ? op.jetzt : o, D)};
+  if (op && op.zukunft) out.plans.zukunft = Object.assign(normPlan(op.zukunft, out.plans.jetzt), {label: String(op.zukunft.label||'Zukunft')});
+  bindPlan(out);
   out.vermoegen.groups.forEach(g=>{ g.id=g.id||uid(); if(g.ziel===undefined) g.ziel=''; g.items=(g.items||[]).map(i=>Object.assign({id:uid(),name:'',wert:0,ziel:''},i)); });
   out.rendite.rows = (out.rendite.rows||[]).map(r=>Object.assign({id:uid(),name:'',rendite:0,kosten:0,ref:''},r));
   out.gehalt = out.gehalt.map(g=>Object.assign({id:uid(),name:'',stunden:40,brutto:0,netto:0},g));
@@ -684,6 +697,14 @@ const alert = (cls,text,act='') => `<div class="alert ${cls}">${svg(cls==='info'
 
 /* ================= Diagramme / Live-Bereiche ================= */
 const CH = {
+  planDiff(){
+    if (UI.plan!=='zukunft' || !S.plans.zukunft) return '';
+    const cur={N:R.N,g:R.ges,s:R.sp.sum};
+    UI.plan='jetzt'; bindPlan(); compute(); const now={N:R.N,g:R.ges,s:R.sp.sum};
+    UI.plan='zukunft'; bindPlan(); compute();
+    const d=(a,b)=>{ const v=a-b; return Math.abs(v)<0.005?'gleich':(v>0?'+':'−')+fmt(Math.abs(v),'eur'); };
+    return `<div class="alert info planinfo">${svg('calendar',20,2)}<span><b>Zukunftsplan: ${esc(S.plans.zukunft.label||'Zukunft')}</b><br>Im Vergleich zu jetzt, pro Monat: Netto ${esc(d(cur.N,now.N))}, Ausgaben ${esc(d(cur.g,now.g))}, Sparen ${esc(d(cur.s,now.s))}.</span><button class="btn small act" type="button" data-edit='{"k":"plan"}'>Plan</button></div>`;
+  },
   ribbon(){
     const N=R.N; if (N<=0) return '<div class="ribbon"></div>';
     const segs = S.budget.map((g,i)=>({n:g.name,v:Math.max(0,R.groups[i]),c:GCOL[i%5]})).concat([{n:'Sparen',v:Math.max(0,N-R.ges),c:SAVE}]);
@@ -810,7 +831,7 @@ function niceStep(x){ if(x<=0) return 1; const p=Math.pow(10,Math.floor(Math.log
 function short(v){ const a=Math.abs(v); if(a>=1e6) return nfN1.format(v/1e6)+' Mio'; if(a>=1e4) return nfN1.format(v/1e3)+' Tsd'; return nfN2.format(Math.round(v)); }
 
 /* ================= Navigation ================= */
-const UI = {pinOk:false, pin:null, bkErr:'', notice:'', expMsg:'', tab:'uebersicht', sub:null, edit:null, back:null, zReal:false, zH:0, confirm:null, backup:'', importMsg:'', importErr:'', pwMsg:'', pwErr:'', anim:false, dir:'', scroll:{}};
+const UI = {plan:'jetzt', pinOk:false, pin:null, bkErr:'', notice:'', expMsg:'', tab:'uebersicht', sub:null, edit:null, back:null, zReal:false, zH:0, confirm:null, backup:'', importMsg:'', importErr:'', pwMsg:'', pwErr:'', anim:false, dir:'', scroll:{}};
 const TABS = [['uebersicht','Übersicht','home'],['budget','Budget','wallet'],['sparen','Sparen','piggy'],['vermoegen','Vermögen','pie'],['mehr','Mehr','grid']];
 const SUBS = {rendite:'Rendite', gehalt:'Gehalt', zins:'Zinseszins', miete:'Mietrechner', fg:'Kontoumsätze', export:'Exportieren', sicherheit:'Sicherheit & Daten'};
 const TABNAME = Object.fromEntries(TABS.map(t=>[t[0],t[1]]));
@@ -862,11 +883,14 @@ function openEdit(e){ if (e.k==='pin') UI.pin=null; UI.scroll[curKey()]=$('#view
 function closeEdit(){ UI.edit=null; UI.confirm=null; UI.dir='pop'; render(); $('#view').scrollTop=UI.scroll[curKey()]||0; }
 
 /* ================= Ansichten ================= */
+const planSeg = () => `<span class="seg planseg" role="group" aria-label="Plan"><button type="button" data-act="planSet" data-v="jetzt" aria-pressed="${UI.plan==='jetzt'}">Jetzt</button><button type="button" data-act="planSet" data-v="zukunft" aria-pressed="${UI.plan==='zukunft'}">Zukunft</button></span>`;
+
 const VIEWS = {
 uebersicht(){
   const dt = fmtDate(S.stand);
   return `
-  <div class="ph"><div><h1>Übersicht</h1><div class="sub"><button type="button" data-edit='{"k":"stand"}'>${dt?`Stand ${esc(dt)}`:'Stand festlegen'}</button></div></div></div>
+  <div class="ph"><div><h1>Übersicht</h1><div class="sub"><button type="button" data-edit='{"k":"stand"}'>${dt?`Stand ${esc(dt)}`:'Stand festlegen'}</button></div></div>${planSeg()}</div>
+  <div data-chart="planDiff"></div>
   ${backupBanner()}
   ${S.beispiel?alert('info','Das sind Beispielwerte. Importiere deine Daten unter Mehr, Sicherheit &amp; Daten, oder tippe Einträge an und ändere sie.',`<button class="btn small act" type="button" data-act="dismissDemo">Okay</button>`):''}
   <div data-chart="lede"></div>
@@ -900,7 +924,8 @@ uebersicht(){
 
 budget(){
   return `
-  <div class="ph"><div><h1>Budget</h1><div class="sub">Alle Beträge auf den Monat umgerechnet</div></div></div>
+  <div class="ph"><div><h1>Budget</h1><div class="sub">Alle Beträge auf den Monat umgerechnet</div></div>${planSeg()}</div>
+  <div data-chart="planDiff"></div>
   <div class="list">
     ${li({edit:{k:'netto'},icon:icBox('',SAVE,'briefcase'),t:esc(S.netto.label||'Nettoeinkommen'),s:'Netto im Monat',v:o('netto')})}
     ${li({icon:icBox('','var(--blue)','wallet'),t:'Ausgaben',s:`${o('ausgP')} vom Netto`,v:o('ausg'),vs:`${o('ausgJ')} im Jahr`})}
@@ -921,7 +946,8 @@ sparen(){
       <input type="range" id="${pid(path)}-r" data-p="${path}" data-t="range" min="0" max="${max}" step="0.0005" value="${num(getP(S,path))}" style="--c:${color}" aria-label="${esc(label)}">
     </div>`;
   return `
-  <div class="ph"><div><h1>Sparen</h1><div class="sub">Deine Anlagestrategie</div></div></div>
+  <div class="ph"><div><h1>Sparen</h1><div class="sub">Deine Anlagestrategie</div></div>${planSeg()}</div>
+  <div data-chart="planDiff"></div>
   <div data-chart="savelede"></div>
   <div data-chart="warn"></div>
   <div class="list flow" data-chart="flow"></div>
@@ -1019,6 +1045,7 @@ miete(){
     ${row('Warmmiete der Wohnung',fld('miete.geplant','numo',{w:'w2',ph:'optional'}),'Inklusive Nebenkosten')}
   </div>
   <div data-chart="mietePlan"></div>
+  <button class="btn" type="button" data-act="mieteToFuture">Deinen Anteil als Miete in den Zukunftsplan</button>
   <p class="note-txt">Gerechnet mit dem Netto, das ihr zum Einzug erwartet. Zum Vergleich allein wohnend: ${n1} bis ${o('mSolo1')}, ${n2} bis ${o('mSolo2')}.</p>`;
 },
 
@@ -1237,6 +1264,16 @@ const EDITORS = {
       ${dots}<p class="pinmsg${P.bad?' bad':''}" style="margin-top:10px">${esc(P.err||'')}</p>${pad}
       <button class="btn ghost" type="button" data-act="pinCancel" style="align-self:center">Abbrechen</button>`;
   },
+  plan(){
+    const z=S.plans.zukunft; if(!z) return '<p class="note-txt">Noch kein Zukunftsplan.</p>';
+    const cb=(label,key,act,cls='')=>{ const on=UI.confirm===key; return `<button class="btn wide ${on?'danger':cls}" type="button" data-act="${on?act:'arm'}" data-key="${key}">${on?'Wirklich? Nochmal tippen':esc(label)}</button>`; };
+    return `<div class="ph"><div><h1>Zukunftsplan</h1><div class="sub">Netto, Budget und Sparen für später</div></div></div>
+    <div class="lbl">Bezeichnung</div>${nameField('plans.zukunft.label','z. B. Ab April 2027')}
+    <p class="lede-sm">Vermögen, Rendite, Gehalt und Mietrechner gelten für beide Pläne gemeinsam.</p>
+    ${cb('Wieder wie jetzt setzen','pc','planCopy')}
+    ${cb('Zukunft ist erreicht: als Jetzt übernehmen','pp','planPromote')}
+    ${cb('Zukunftsplan löschen','pd','planDelete','danger')}`;
+  },
   stand(){ return `<div class="ph"><div><h1>Stand</h1><div class="sub">Datum, auf das sich deine Zahlen beziehen</div></div></div><div class="form">${row('Datum',fld('stand','date',{w:'w2',unit:''}))}</div>`; },
   netto(){ return `<div class="ph"><div><h1>Einkommen</h1></div></div>${amount('netto.betrag','Euro netto im Monat',`${o('nettoJ')} im Jahr`)}<div class="lbl">Bezeichnung</div>${nameField('netto.label','z. B. Gehalt')}
     ${S.gehalt.length?`<div class="lbl">Aus einem Gehalts-Szenario übernehmen</div><div class="chips">${S.gehalt.map((g,i)=>`<button class="chip" type="button" data-act="useNetto" data-i="${i}">${esc(g.name)}: ${esc(fmt(num(g.netto),'eur'))}</button>`).join('')}</div>`:''}`; },
@@ -1376,6 +1413,19 @@ const ACT = {
   useNetto(b){ const g=S.gehalt[Number(b.dataset.i)]; S.netto.betrag=num(g.netto); S.netto.label=g.name?`Netto (${g.name})`:'Nettoeinkommen'; scheduleSave(); if (UI.edit) render(); else { b.textContent='Übernommen'; b.disabled=true; refresh(); } },
   mieteFromGehalt(b){ S.miete[b.dataset.k].netto=num(S.gehalt[+b.dataset.i].netto); scheduleSave(); render(); },
   zReal(b){ UI.zReal=b.dataset.v==='1'; render(); },
+  planSet(b){ const v=b.dataset.v; if (v===UI.plan) return;
+    if (v==='zukunft' && !S.plans.zukunft){ S.plans.zukunft=Object.assign(JSON.parse(JSON.stringify(S.plans.jetzt)),{label:S.miete.notiz||'Zukunft'}); scheduleSave(); UI.notice='Zukunftsplan angelegt, zunächst als Kopie von jetzt. Ändere jetzt Netto, Ausgaben und Sparen für später.'; }
+    UI.plan=v; bindPlan(); render(); },
+  planCopy(){ const l=S.plans.zukunft.label; S.plans.zukunft=Object.assign(JSON.parse(JSON.stringify(S.plans.jetzt)),{label:l}); bindPlan(); scheduleSave(); UI.confirm=null; UI.notice='Zukunftsplan ist wieder gleich wie jetzt.'; closeEdit(); },
+  planPromote(){ const z=S.plans.zukunft; delete z.label; S.plans.jetzt=z; delete S.plans.zukunft; UI.plan='jetzt'; bindPlan(); scheduleSave(); UI.confirm=null; UI.notice='Der Zukunftsplan ist jetzt dein aktueller Plan.'; closeEdit(); },
+  planDelete(){ delete S.plans.zukunft; UI.plan='jetzt'; bindPlan(); scheduleSave(); UI.confirm=null; UI.notice='Zukunftsplan gelöscht.'; closeEdit(); },
+  mieteToFuture(){
+    if (!S.plans.zukunft) S.plans.zukunft=Object.assign(JSON.parse(JSON.stringify(S.plans.jetzt)),{label:S.miete.notiz||'Zukunft'});
+    const m=R.miete, amt=Math.round((m.plan!=null ? (m.nt?m.plan*m.n1/m.nt:0) : (m.nt?m.mx*m.n1/m.nt:0))*100)/100;
+    const b=S.plans.zukunft.budget; let hit=null; b.forEach(g=>g.items.forEach(it=>{ if(!hit && /miete|wohn/i.test(it.name||'')) hit=it; }));
+    if (hit){ hit.betrag=amt; hit.freq='Monatlich'; } else (b[0]||b[b.length-1]).items.unshift({id:uid(),name:'Miete (mein Anteil)',betrag:amt,freq:'Monatlich'});
+    scheduleSave(); UI.plan='zukunft'; bindPlan(); UI.notice=`${fmt(amt,'eur')} Miete als dein Anteil in den Zukunftsplan übernommen.`; go('budget'); },
+
   exportPdf(){ doExport('pdf'); },
   expScope(b){ UI.expScope=b.dataset.v; UI.expMsg=''; render(); },
   exportCsv(){ doExport('csv'); },
@@ -1473,7 +1523,7 @@ function buildCsv(){
     if (cell.f==='n') return String(cell.v).replace('.',',');
     return (Math.round(cell.v*100)/100).toFixed(2).replace('.',',');
   };
-  const L=[q('Finanzplanung'+(EXP_SCOPES[expScope()].head?': '+EXP_SCOPES[expScope()].head:'')), q('Stand')+';'+q(fmtDate(S.stand)), q('Erstellt am')+';'+q(today()), ''];
+  const L=[q('Finanzplanung'+(EXP_SCOPES[expScope()].head?': '+EXP_SCOPES[expScope()].head:'')), q('Stand')+';'+q(fmtDate(S.stand)), ...(UI.plan==='zukunft'&&S.plans.zukunft?[q('Plan')+';'+q('Zukunft: '+(S.plans.zukunft.label||''))]:[]), q('Erstellt am')+';'+q(today()), ''];
   for (const sec of reportData()){
     L.push(q(sec.title));
     if (sec.kv){ L.push('Bezeichnung;Wert'); sec.kv.forEach(([k,v])=>L.push(q(k)+';'+val(v))); }
@@ -1504,7 +1554,7 @@ function buildPdf(){
   RECT(M,y-30,30,30,GREEN);
   ops.push(`1 1 1 RG 1.6 w 1 J ${[[7,10,7,14],[12,10,12,20],[17,10,17,16],[22,10,22,23]].map(([a,b,c2,d])=>`${(M+a+0.5).toFixed(2)} ${(y-30+b).toFixed(2)} m ${(M+c2+0.5).toFixed(2)} ${(y-30+d).toFixed(2)} l`).join(' ')} S`);
   T(M+42,y-14,'Finanzplanung'+(EXP_SCOPES[expScope()].head?': '+EXP_SCOPES[expScope()].head:''),20,true);
-  T(M+42,y-28,`Stand ${fmtDate(S.stand)||'-'}, erstellt am ${today()}`,9.5,false,MUTED);
+  T(M+42,y-28,`${UI.plan==='zukunft'&&S.plans.zukunft?'Zukunftsplan: '+(S.plans.zukunft.label||'Zukunft')+', ':''}Stand ${fmtDate(S.stand)||'-'}, erstellt am ${today()}`,9.5,false,MUTED);
   y-=48;
   const SC=expScope();
   const vals = SC==='ausgaben' ? [['Netto im Monat',fmt(R.N,'eur')],['Ausgaben im Monat',fmt(R.ges,'eur')],['Bleibt übrig',fmt(R.N-R.ges,'eur')]]
@@ -1585,7 +1635,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '20';
+const WEBVER = '21';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
