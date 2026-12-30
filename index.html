@@ -1147,13 +1147,16 @@ fg(){
 export(){
   return `
   <div class="ph"><div><h1>Exportieren</h1><div class="sub">Deine Zahlen als Datei</div></div></div>
+  <div class="lbl">Was soll in die Datei?</div>
+  <div class="chips">${Object.entries(EXP_SCOPES).map(([k,v])=>`<button class="chip" type="button" data-act="expScope" data-v="${k}" aria-pressed="${(UI.expScope||'alle')===k}">${v.label}</button>`).join('')}</div>
+  <p class="note-txt">${esc(EXP_SCOPES[UI.expScope||'alle'].desc)}</p>
   <div class="tiles">
     <button class="tile" type="button" data-act="exportPdf">${icBox('','var(--red)','doc')}<span class="n" style="font-size:19px">PDF</span><span class="k">Übersicht zum Lesen, Drucken oder Weitergeben</span></button>
     <button class="tile" type="button" data-act="exportCsv">${icBox('',SAVE,'table')}<span class="n" style="font-size:19px">CSV</span><span class="k">Tabelle für Excel oder Numbers</span></button>
   </div>
   ${UI.expMsg?alert('info',esc(UI.expMsg)):''}
   ${alert('warn','Exportierte Dateien sind <b>nicht verschlüsselt</b>. Speichere sie nur an sicheren Orten und lösch sie, wenn du sie nicht mehr brauchst.')}
-  <p class="note-txt">Enthalten sind Übersicht, Budget, Sparplan, Vermögen und Rendite. Gehalt, Mietrechner und Zinseszins-Rechner bleiben in der App. Die CSV nutzt Semikolon und Dezimalkomma, so öffnet sie sich in Excel und Numbers direkt richtig.</p>`;
+  <p class="note-txt">Gehalt, Mietrechner und Zinseszins-Rechner bleiben in der App. Die CSV nutzt Semikolon und Dezimalkomma, so öffnet sie sich in Excel und Numbers direkt richtig.</p>`;
 },
 
 sicherheit(){
@@ -1374,6 +1377,7 @@ const ACT = {
   mieteFromGehalt(b){ S.miete[b.dataset.k].netto=num(S.gehalt[+b.dataset.i].netto); scheduleSave(); render(); },
   zReal(b){ UI.zReal=b.dataset.v==='1'; render(); },
   exportPdf(){ doExport('pdf'); },
+  expScope(b){ UI.expScope=b.dataset.v; UI.expMsg=''; render(); },
   exportCsv(){ doExport('csv'); },
   clearNotice(){ UI.notice=''; render(); },
   goHome(){ UI.edit=null; UI.sub=null; UI.tab='uebersicht'; render(); },
@@ -1412,7 +1416,21 @@ const ACT = {
 function focusAmount(){ const el=document.querySelector('.ed-amount input'); if(el){ el.focus(); el.select(); } }
 
 /* ================= Export (PDF / CSV) ================= */
+const EXP_SCOPES = {
+  alle:{label:'Alles', desc:'Übersicht, Budget, Sparplan, Vermögen und Rendite.', titles:null, suffix:'', head:''},
+  ausgaben:{label:'Nur Ausgaben', desc:'Netto, Ausgaben und alle Budget-Positionen.', titles:['Übersicht','Budget'], suffix:'-Ausgaben', head:'Ausgaben'},
+  anlagen:{label:'Nur Anlagen', desc:'Sparplan, Vermögen und Rendite.', titles:['Übersicht','Sparplan','Vermögen','Rendite'], suffix:'-Anlagen', head:'Anlagen'},
+};
+const expScope = () => EXP_SCOPES[UI.expScope] ? UI.expScope : 'alle';
 function reportData(){
+  const sc = expScope(), all = reportDataAll();
+  if (sc==='alle') return all;
+  return all.filter(sec=>EXP_SCOPES[sc].titles.includes(sec.title)).map(sec=>{
+    if (sec.title!=='Übersicht') return sec;
+    return Object.assign({}, sec, {kv: sc==='ausgaben' ? sec.kv.slice(0,3) : sec.kv.slice(3)});
+  });
+}
+function reportDataAll(){
   compute();
   const c=(v,f)=>({v, f, t: f ? fmt(v,f) : String(v ?? '')});
   const N=R.N, out=[];
@@ -1455,7 +1473,7 @@ function buildCsv(){
     if (cell.f==='n') return String(cell.v).replace('.',',');
     return (Math.round(cell.v*100)/100).toFixed(2).replace('.',',');
   };
-  const L=[q('Finanzplanung'), q('Stand')+';'+q(fmtDate(S.stand)), q('Erstellt am')+';'+q(today()), ''];
+  const L=[q('Finanzplanung'+(EXP_SCOPES[expScope()].head?': '+EXP_SCOPES[expScope()].head:'')), q('Stand')+';'+q(fmtDate(S.stand)), q('Erstellt am')+';'+q(today()), ''];
   for (const sec of reportData()){
     L.push(q(sec.title));
     if (sec.kv){ L.push('Bezeichnung;Wert'); sec.kv.forEach(([k,v])=>L.push(q(k)+';'+val(v))); }
@@ -1485,13 +1503,17 @@ function buildPdf(){
   // Kopf
   RECT(M,y-30,30,30,GREEN);
   ops.push(`1 1 1 RG 1.6 w 1 J ${[[7,10,7,14],[12,10,12,20],[17,10,17,16],[22,10,22,23]].map(([a,b,c2,d])=>`${(M+a+0.5).toFixed(2)} ${(y-30+b).toFixed(2)} m ${(M+c2+0.5).toFixed(2)} ${(y-30+d).toFixed(2)} l`).join(' ')} S`);
-  T(M+42,y-14,'Finanzplanung',20,true);
+  T(M+42,y-14,'Finanzplanung'+(EXP_SCOPES[expScope()].head?': '+EXP_SCOPES[expScope()].head:''),20,true);
   T(M+42,y-28,`Stand ${fmtDate(S.stand)||'-'}, erstellt am ${today()}`,9.5,false,MUTED);
   y-=48;
-  const vals=[['Netto im Monat',fmt(R.N,'eur')],['Sparquote',fmt(R.N?R.sp.sum/R.N:0,'pct')],['Gesamtvermögen',fmt(R.vTot,'eur')]];
-  const bw=(CWID-16)/3; vals.forEach(([k,v],i)=>{ const x=M+i*(bw+8); RECT(x,y-46,bw,46,SOFT); T(x+10,y-16,k,8.5,false,MUTED); T(x+10,y-35,v,15,true,i===1&&R.sp.sum<0?'#C3414E':INK); });
+  const SC=expScope();
+  const vals = SC==='ausgaben' ? [['Netto im Monat',fmt(R.N,'eur')],['Ausgaben im Monat',fmt(R.ges,'eur')],['Bleibt übrig',fmt(R.N-R.ges,'eur')]]
+    : SC==='anlagen' ? [['Sparbetrag im Monat',fmt(R.sp.sum,'eur')],['Gesamtvermögen',fmt(R.vTot,'eur')],['Rendite im Jahr',fmt(R.rGew,'pct')]]
+    : [['Netto im Monat',fmt(R.N,'eur')],['Sparquote',fmt(R.N?R.sp.sum/R.N:0,'pct')],['Gesamtvermögen',fmt(R.vTot,'eur')]];
+  const bw=(CWID-16)/3; vals.forEach(([k,v],i)=>{ const x=M+i*(bw+8); RECT(x,y-46,bw,46,SOFT); T(x+10,y-16,k,8.5,false,MUTED); T(x+10,y-35,v,15,true,(SC==='alle'&&i===1&&R.sp.sum<0)||(SC==='ausgaben'&&i===2&&R.N-R.ges<0)||(SC==='anlagen'&&i===0&&R.sp.sum<0)?'#C3414E':INK); });
   y-=64;
   for (const sec of reportData()){
+    if (sec.title==='Übersicht' && SC!=='alle') continue;
     if (sec.title==='Übersicht') { sec.kv=sec.kv.slice(1,2).concat(sec.kv.slice(2,4)).concat(sec.kv.slice(6)); }
     need(60); y-=10; RECT(M,y-2,3,14,GREEN); T(M+10,y,sec.title,13,true); y-=12;
     if (sec.kv){
@@ -1534,7 +1556,7 @@ function buildPdf(){
 
 function doExport(kind){
   try{
-    const name=`Finanzplanung-${fileDate()}.${kind}`;
+    const name=`Finanzplanung${EXP_SCOPES[expScope()].suffix}-${fileDate()}.${kind}`;
     if (kind==='pdf'){
       const pdf=buildPdf();
       if (NATIVE) toNative({t:'exportData',b64:btoa(pdf),name});
@@ -1563,7 +1585,7 @@ function scheduleSave(){ setStatus(true,'Speichert …'); clearTimeout(saveTimer
        gate = Passkey ohne PRF: Face ID muss bestätigt werden, dann öffnet der Geräteschlüssel
    - Fällt ein Schloss aus, öffnet ein anderes. Der Code allein reicht immer. */
 const pinOn = () => false;
-const WEBVER = '19';
+const WEBVER = '20';
 let DEKRAW = null, LOCKS = null, CUR_VAULT = null, PENDING = null, hiddenAt = 0;
 const RC_ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rnd = n => crypto.getRandomValues(new Uint8Array(n));
